@@ -277,6 +277,7 @@ button.card:active{transform:perspective(600px) rotateX(6deg) rotateY(-4deg) tra
 <script src="lib-jspdf.js"></script>
 <script src="lib-autotable.js"></script>
 <script src="lib-qrcode.js"></script>
+<script src="lib-btc.js"></script>
 <script src="lib-supabase.js"></script>
 <script src="config.js"></script>
 <script>
@@ -631,9 +632,9 @@ const PRESETS={
 const NET_RE={Ethereum:/^0x[a-fA-F0-9]{40}$/,Base:/^0x[a-fA-F0-9]{40}$/,Solana:/^[1-9A-HJ-NP-Za-km-z]{32,44}$/,Tron:/^T[1-9A-HJ-NP-Za-km-z]{33}$/};
 function abaOK(r){r=(r||'').replace(/\D/g,'');if(r.length!==9)return false;const d=r.split('').map(Number);return (3*(d[0]+d[3]+d[6])+7*(d[1]+d[4]+d[7])+(d[2]+d[5]+d[8]))%10===0}
 function achText(m){return [m.holder&&('Account name: '+m.holder),m.bank&&('Bank: '+m.bank),m.routing&&('Routing (ABA): '+m.routing),m.account&&('Account: '+m.account+(m.acctType?' ('+m.acctType+')':''))].filter(Boolean).join('\n')}
-function addrValid(m){const p=PRESETS[m.type];if(p&&p.ach)return !m.routing||abaOK(m.routing);if(!p||!m.address)return true;if(p.stable)return (NET_RE[m.network]||/./).test(m.address.trim());if(m.type==='xmr')return /^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(m.address.trim())||/^8/.test(m.address.trim());return p.re?p.re.test(m.address.trim()):true}
+function addrValid(m){const p=PRESETS[m.type];if(m.type==='btc'&&(m.xpub||'').trim()&&!(window.ObreroBTC&&ObreroBTC.valid(m.xpub)))return false;if(p&&p.ach)return !m.routing||abaOK(m.routing);if(!p||!m.address)return true;if(p.stable)return (NET_RE[m.network]||/./).test(m.address.trim());if(m.type==='xmr')return /^4[1-9A-HJ-NP-Za-km-z]{94}$/.test(m.address.trim())||/^8/.test(m.address.trim());return p.re?p.re.test(m.address.trim()):true}
 const methods=()=>Object.values(S.wallet).sort((a,b)=>(a.order||0)-(b.order||0));
-const methodReady=m=>{const p=PRESETS[m.type]||{};if(p.ach)return !!((m.routing||'').trim()&&(m.account||'').trim());if(m.type==='xmr')return !!((m.address||'').trim()||(m.subaddresses||[]).some(s=>(s||'').trim()));return !!(m.address||'').trim()};
+const methodReady=m=>{const p=PRESETS[m.type]||{};if(p.ach)return !!((m.routing||'').trim()&&(m.account||'').trim());if(m.type==='xmr')return !!((m.address||'').trim()||(m.subaddresses||[]).some(s=>(s||'').trim()));if(m.type==='btc'&&btcXpubOK(m))return true;return !!(m.address||'').trim()};
 const enabledMethods=()=>methods().filter(m=>m.enabled&&methodReady(m));
 let prices={ts:0,data:null,failed:false};
 async function fetchPrices(force){
@@ -646,6 +647,18 @@ async function fetchPrices(force){
   const top=stack[stack.length-1];if(top&&top.pay)redrawSheet();
 }
 function coinAmount(m,usd){const p=PRESETS[m.type];if(!p)return null;if(p.stable)return ccy()==='USD'?r2(usd).toFixed(2):null;if(!p.cg||!prices.data||!prices.data[p.cg])return null;const px=prices.data[p.cg][ccy().toLowerCase()];if(!px)return null;const v=usd/px;return v.toFixed(p.sym==='BTC'||p.sym==='BSV'?8:p.sym==='XMR'?6:6)}
+/* ---- Bitcoin: a new address for every invoice, made on the phone from the wallet's PUBLIC key (zpub/ypub/xpub). It can only receive, never spend. ---- */
+function btcXpubOK(m){return !!((m.xpub||'').trim()&&window.ObreroBTC&&ObreroBTC.valid(m.xpub))}
+function btcXpubHelp(m){const k=(m.xpub||'').trim();
+  if(!k)return rt('Pega la llave PÚBLICA de tu billetera (zpub o xpub). Así nadie puede seguir tus pagos de una factura a otra. Nunca pegues tus 12 palabras ni una llave privada.','Paste your wallet\'s PUBLIC key (zpub or xpub). Then nobody can follow your payments from one invoice to the next. Never paste your 12 words or a private key.');
+  if(/^[xyzt]prv/i.test(k))return '<b class="red">'+rt('⚠️ Eso es una llave PRIVADA. Bórrala ya y no la compartas con nadie.','⚠️ That is a PRIVATE key. Delete it now and never share it.')+'</b>';
+  if(!(window.ObreroBTC&&ObreroBTC.valid(k)))return '<span class="red">'+t('looksWrong')+'</span>';
+  return rt('✓ Revisa que tu billetera muestre esta misma primera dirección para recibir:','✓ Check that your wallet shows this same first receive address:')+'<br><b style="word-break:break-all">'+esc(ObreroBTC.derive(k,0))+'</b>'+(k.startsWith('xpub')?'<br>'+rt('Si no coincide, usa la zpub de tu billetera.','If it does not match, use your wallet\'s zpub.'):'')}
+function ensureBtcAddr(d,m){
+  if(!d)return null;if(d.btcAddr&&d.btcMethod===m.id)return d.btcAddr;
+  if(!S.docs[d.id])return ObreroBTC.derive(m.xpub,m.next||0); /* draft not saved yet: preview only, nothing reserved */
+  const i=m.next||0;let a;try{a=ObreroBTC.derive(m.xpub.trim(),i)}catch(e){return null}
+  m.next=i+1;d.btcAddr=a;d.btcIdx=i;d.btcMethod=m.id;persist();return a}
 function ensureXmrSub(d,m){
   if(d.xmrSub&&d.xmrMethod===m.id)return d.xmrSub;
   const subs=(m.subaddresses||[]).map(s=>s.trim()).filter(Boolean);m.used=m.used||{};
@@ -692,7 +705,7 @@ function payURI(m,d,amt){
   }
 }
 function qrSVG(text){if(!window.qrcode||!text)return '';try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true})}catch(e){return ''}}
-function payAddress(m,d){return m.type==='xmr'?(d.xmrSub||ensureXmrSub(d,m)||(m.address||'').trim()):(m.address||'')}
+function payAddress(m,d){if(m.type==='btc'&&btcXpubOK(m))return ensureBtcAddr(d,m)||(m.address||'');return m.type==='xmr'?(d.xmrSub||ensureXmrSub(d,m)||(m.address||'').trim()):(m.address||'')}
 function paySection(d){
   const ms=enabledMethods();const c=calc(d);
   if(!ms.length)return `<div class="group"><div class="gl">${t('payTitle')}</div><p class="small">${t('noMethods')}</p></div>`;
@@ -728,7 +741,7 @@ function walletSheet(){return{live:true,render(){
   <div class="hero"><div class="no" style="font-size:28px">${t('walletHeader')}</div></div>
   <p class="small">${t('walletIntro')}</p>
   <div class="note">${t('doubleCheck')}</div>
-  ${ms.length?ms.map(m=>{const p=PRESETS[m.type]||{};const ok=addrValid(m);return `<div class="wm"><button class="main" style="background:none;border:0;text-align:left;padding:0" data-act="editMethod" data-id="${m.id}"><div class="t1" style="font-weight:600">${esc(m.name||p.label)}</div><div class="t2 small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.label)}${m.network?' · '+esc(m.network):''} · ${esc(m.type==='xmr'?((m.subaddresses||[]).length+' sub'):m.address)}</div>${ok?'':`<div class="small red">${t('looksWrong')}</div>`}</button><button class="switch" role="switch" aria-checked="${!!m.enabled}" data-act="toggleMethod" data-id="${m.id}" aria-label="On/Off"></button></div>`}).join(''):`<div class="empty">${t('noMethods')}</div>`}
+  ${ms.length?ms.map(m=>{const p=PRESETS[m.type]||{};const ok=addrValid(m);return `<div class="wm"><button class="main" style="background:none;border:0;text-align:left;padding:0" data-act="editMethod" data-id="${m.id}"><div class="t1" style="font-weight:600">${esc(m.name||p.label)}</div><div class="t2 small" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.label)}${m.network?' · '+esc(m.network):''} · ${(m.type==='btc'&&btcXpubOK(m)?'🔒 '+rt('Dirección nueva en cada factura','New address every invoice'):esc(m.type==='xmr'?((m.subaddresses||[]).length+' sub'):m.address))}</div>${ok?'':`<div class="small red">${t('looksWrong')}</div>`}</button><button class="switch" role="switch" aria-checked="${!!m.enabled}" data-act="toggleMethod" data-id="${m.id}" aria-label="On/Off"></button></div>`}).join(''):`<div class="empty">${t('noMethods')}</div>`}
   <button class="btn primary" style="margin-top:16px" data-act="newMethod">${t('addMethod')}</button>
   <p class="small" style="margin-top:14px">${t('taxNote')}</p></div>`;
 }}}
@@ -748,6 +761,7 @@ function methodEditor(m){M=JSON.parse(JSON.stringify(m||{id:uid(),type:'btc',nam
   <div class="note">${t('achSafety')}</div>`:`
   <div class="field"><label for="m-addr">${M.type==='xmr'?'Primary address (4…)':t('addressOrHandle')}</label><input class="in" id="m-addr" data-m="address" value="${esc(M.address)}" placeholder="${esc(p.hint||'')}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
 `}
+  ${M.type==='btc'?`<div class="field"><label for="m-xpub">🔒 ${rt('Nueva dirección en cada factura (opcional)','New address for every invoice (optional)')}</label><input class="in" id="m-xpub" data-m="xpub" value="${esc(M.xpub||'')}" placeholder="zpub… / xpub…" autocomplete="off" autocapitalize="off" spellcheck="false"><p class="small" id="m-xpv">${btcXpubHelp(M)}</p></div>`:''}
   ${M.type==='xmr'?`<div class="field"><label for="m-subs">${t('subaddresses')}</label><textarea class="in" id="m-subs" data-m="subaddresses" style="min-height:140px" spellcheck="false">${esc((M.subaddresses||[]).join('\n'))}</textarea></div>`:''}
   <p class="small ${valid?'':'red'}" id="m-valid">${valid?'':t('looksWrong')}</p>
   <div class="note">${t('doubleCheck')}</div>
@@ -1045,7 +1059,7 @@ function previewHTML(d){
   <div class="ptot"><div><span>Subtotal</span><span>${money(c.sub)}</span></div>
   ${c.disc?`<div><span>${T2('Discount','Descuento')}</span><span>−${money(c.disc)}</span></div>`:''}${c.tax?`<div><span>${T2('Tax','Impuesto')}</span><span>${money(c.tax)}</span></div>`:''}
   <div class="pbig"><span>Total</span><span>${money(c.total)}</span></div>
-  ${isEst?'':`<div><span>${T2('Paid','Pagado')}</span><span>−${money(c.paid)}</span></div><div class="pbig"><span>${T2('Balance due','Saldo pendiente')}</span><span>${money(c.balance)}</span></div>`}</div>
+  ${isEst||c.paid<=0.005?'':`<div><span>${T2('Paid','Pagado')}</span><span>−${money(c.paid)}</span></div><div class="pbig"><span>${T2('Balance due','Saldo pendiente')}</span><span>${money(c.balance)}</span></div>`}</div>
   ${d.payInstr?`<div class="plbl">${T2('PAYMENT','PAGO')}</div><p class="psm" style="white-space:pre-wrap">${esc(d.payInstr)}</p>`:''}
   ${!isEst&&enabledMethods().length?(()=>{const pl=payLink(d),short=v=>{v=String(v||'');return v.length>34?v.slice(0,14)+'…'+v.slice(-8):v};
    const rows=enabledMethods().map(m=>{const pr=PRESETS[m.type]||{};const lk=pr.link?payURI(m,d,null):null;const v=pr.ach?achText(m).replace(/\n/g,' · '):lk?'':payAddress(m,d);if(!lk&&!v)return '';
@@ -1942,34 +1956,40 @@ async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promi
   doc.autoTable({startY:y,margin:{left:M,right:M},head:[[T2('Description','Descripción'),T2('Qty','Cant.'),T2('Unit','Unidad'),T2('Rate','Precio'),T2('Amount','Importe')]],body:(d.items||[]).map(i=>[i.desc,String(i.qty),i.unit||'',money(i.rate),money((+i.qty||0)*(+i.rate||0))]),headStyles:{fillColor:[0,0,0],textColor:255},styles:{fontSize:10,cellPadding:6},columnStyles:{1:{halign:'right'},3:{halign:'right'},4:{halign:'right'}}});
   y=doc.lastAutoTable.finalY+20;
   var sealBottom=0;
-  if(!isEst&&sealOk(d)){sealBottom=y+96;const cx=M+46,cy=y+36,rr=42,g=[46,125,91];doc.setDrawColor(...g);doc.setLineWidth(1.6);doc.circle(cx,cy,rr);doc.setLineWidth(0.6);doc.circle(cx,cy,rr-5);doc.setTextColor(...g);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(T2('SEALED','SELLADO'),cx,cy-11,{align:'center'});doc.setFontSize(6.5);doc.text(T2('ON BSV','EN BSV'),cx,cy-3,{align:'center'});doc.setFont('courier','bold');doc.setFontSize(6.5);doc.text('tx '+d.seal.txid.slice(0,12),cx,cy+7,{align:'center'});doc.setFont('helvetica','normal');doc.text(new Date(d.seal.at).toLocaleDateString(loc,{year:'numeric',month:'short',day:'numeric'})+(d.seal.net==='test'?' testnet':''),cx,cy+15,{align:'center'});doc.setTextColor(0);doc.setDrawColor(200);doc.setLineWidth(0.5);doc.rect(M+100,y+2,68,68);drawQR(doc,sealLink(d),M+102,y+4,64,'L');doc.setFontSize(6.5);doc.setTextColor(90);doc.text(T2('Verify','Verificar'),M+134,y+80,{align:'center'});doc.setTextColor(0);if(d.seal.r){const host=new URL('sello.html',location.href);const tw=Math.max(90,(W-M-170)-(M+178));doc.setFontSize(7.5);doc.setTextColor(60);doc.setFont('helvetica','bold');let ty=y+12;doc.text(T2('Anyone can verify this invoice','Cualquiera puede verificar esta factura'),M+178,ty,{maxWidth:tw});ty+=11;doc.setFont('helvetica','normal');doc.setTextColor(90);const tl=doc.splitTextToSize(T2('Scan the code, or open the link below and type the Memo, invoice # and total.','Escanea el código, o abre el link de abajo y escribe la Referencia, el # de factura y el total.'),tw);doc.text(tl,M+178,ty);ty+=tl.length*9+2;doc.setTextColor(0,0,200);const parts=[host.host+'/',host.pathname.replace(/^\//,'')];const pl=parts.flatMap(x=>doc.splitTextToSize(x,tw).length>1?(x.match(new RegExp('.{1,'+Math.max(10,Math.floor(tw/3.6))+'}','g'))||[x]):[x]);doc.text(pl,M+178,ty);doc.link(M+178,ty-8,tw,pl.length*9,{url:host.href.split(/[?#]/)[0]});doc.setTextColor(0)}doc.setDrawColor(0);doc.setLineWidth(1)}
+  if(!isEst&&sealOk(d)){sealBottom=y+106;const cx=M+46,cy=y+36,rr=42,g=[46,125,91];doc.setDrawColor(...g);doc.setLineWidth(1.6);doc.circle(cx,cy,rr);doc.setLineWidth(0.6);doc.circle(cx,cy,rr-5);doc.setTextColor(...g);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(T2('SEALED','SELLADO'),cx,cy-11,{align:'center'});doc.setFontSize(6.5);doc.text(T2('ON BSV','EN BSV'),cx,cy-3,{align:'center'});doc.setFont('courier','bold');doc.setFontSize(6.5);doc.text('tx '+d.seal.txid.slice(0,12),cx,cy+7,{align:'center'});doc.setFont('helvetica','normal');doc.text(new Date(d.seal.at).toLocaleDateString(loc,{year:'numeric',month:'short',day:'numeric'})+(d.seal.net==='test'?' testnet':''),cx,cy+15,{align:'center'});doc.setTextColor(0);doc.setDrawColor(200);doc.setLineWidth(0.5);doc.rect(M+100,y+2,68,68);drawQR(doc,sealLink(d),M+102,y+4,64,'L');doc.setFontSize(6.5);doc.setTextColor(90);doc.text([T2('Verify only','Solo verificar'),T2('not for payment','no es para pagar')],M+134,y+79,{align:'center'});doc.setTextColor(0);if(d.seal.r){const host=new URL('sello.html',location.href);const tw=Math.max(90,(W-M-170)-(M+178));doc.setFontSize(7.5);doc.setTextColor(60);doc.setFont('helvetica','bold');let ty=y+12;doc.text(T2('Anyone can verify this invoice','Cualquiera puede verificar esta factura'),M+178,ty,{maxWidth:tw});ty+=11;doc.setFont('helvetica','normal');doc.setTextColor(90);const tl=doc.splitTextToSize(T2('Scan the code, or open the link below and type the Memo, invoice # and total.','Escanea el código, o abre el link de abajo y escribe la Referencia, el # de factura y el total.'),tw);doc.text(tl,M+178,ty);ty+=tl.length*9+2;doc.setTextColor(0,0,200);const parts=[host.host+'/',host.pathname.replace(/^\//,'')];const pl=parts.flatMap(x=>doc.splitTextToSize(x,tw).length>1?(x.match(new RegExp('.{1,'+Math.max(10,Math.floor(tw/3.6))+'}','g'))||[x]):[x]);doc.text(pl,M+178,ty);doc.link(M+178,ty-8,tw,pl.length*9,{url:host.href.split(/[?#]/)[0]});doc.setTextColor(0)}doc.setDrawColor(0);doc.setLineWidth(1)}
   const line=(l,v,b)=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(b?12:10);doc.text(l,W-M-160,y);doc.text(v,W-M,y,{align:'right'});y+=b?20:16};
   line('Subtotal',money(c.sub));if(c.disc)line(T2('Discount','Descuento'),'-'+money(c.disc));if(c.tax)line(T2('Tax','Impuesto'),money(c.tax));line('Total',money(c.total),true);
-  if(!isEst){line(T2('Paid','Pagado'),'-'+money(c.paid));line(T2('Balance due','Saldo pendiente'),money(c.balance),true)}
+  if(!isEst&&c.paid>0.005){line(T2('Paid','Pagado'),'-'+money(c.paid));line(T2('Balance due','Saldo pendiente'),money(c.balance),true)}
   y+=8;if(sealBottom&&y<sealBottom)y=sealBottom;doc.setFont('helvetica','normal');doc.setFontSize(10);
   const need=h=>{if(y+h>H-50){doc.addPage();y=M}};
   if(d.payInstr){const tl=doc.splitTextToSize(d.payInstr,W-2*M);need(20+tl.length*13);doc.setFont('helvetica','bold');doc.text(T2('Payment instructions','Instrucciones de pago'),M,y);y+=14;doc.setFont('helvetica','normal');doc.text(tl,M,y);y+=tl.length*13+10}
   if(!isEst&&c.balance>0.005){
     const ms=enabledMethods().filter(m=>PRESETS[m.type]?.ach||(payAddress(m,d)||'').trim());
     if(ms.length){
-      need(52);doc.setFont('helvetica','bold');doc.text(T2('Pay with','Pagar con'),M,y);y+=14;doc.setFontSize(9);const mref=T2('Memo: ','Referencia: ')+payRef(d);doc.text(mref,M,y);doc.setFont('helvetica','normal');doc.text(T2('  (write it in your payment note)','  (escríbela en la nota de tu pago)'),M+doc.getTextWidth(mref)+6,y);y+=13;
-      const crypto=ms.filter(m=>!PRESETS[m.type]?.fiat);
-      ms.forEach(m=>{const pr=PRESETS[m.type]||{};const lk=pr.link?payURI(m,d,null):null;const a=pr.ach?achText(m).replace(/\n/g,' · '):lk?T2('Pay now','Pagar ahora'):payAddress(m,d);const tl=doc.splitTextToSize(`${methodName(m,d)}${m.network?' ('+m.network+')':''}: ${a}`,W-2*M);need(tl.length*11+4);if(lk){doc.setTextColor(0,0,200);doc.text(tl,M,y);doc.link(M,y-9,W-2*M,tl.length*11,{url:lk});doc.setTextColor(0)}else doc.text(tl,M,y);y+=tl.length*11+3});
-      const pl=payLink(d);
-      if(pl){y+=6;need(176);doc.setDrawColor(200);doc.rect(M,y,160,160);drawQR(doc,pl,M+5,y+5,150,'L');doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(T2('Scan to pay','Escanea para pagar'),M+178,y+26);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.text(doc.splitTextToSize(T2('Card, bank or crypto. Crypto amounts are calculated when you pay.','Tarjeta, banco o cripto. El monto en cripto se calcula al momento de pagar.'),W-2*M-178),M+178,y+44);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(money(c.balance)+T2('   ·   Memo: ','   ·   Referencia: ')+payRef(d),M+178,y+92);doc.setFont('helvetica','normal');y+=172}
+      /* compact: QR on the left, how to pay on the right, so the invoice fits on one page */
+      const pl=payLink(d),qs=pl?104:0,tx=pl?M+qs+16:M,tw=W-M-tx;
+      const rows=ms.map(m=>{const pr=PRESETS[m.type]||{};const lk=pr.link?payURI(m,d,null):null;const a=pr.ach?achText(m).replace(/\n/g,' · '):lk?T2('Pay now','Pagar ahora'):payAddress(m,d);doc.setFontSize(8.5);return {lk,tl:doc.splitTextToSize(`${methodName(m,d)}${m.network?' ('+m.network+')':''}: ${a}`,tw)}});
+      const textH=14+12+rows.reduce((h,r)=>h+r.tl.length*10+2,0)+(pl?24:0);
+      need(Math.max(qs+8,textH));const y0=y;
+      if(pl){doc.setDrawColor(200);doc.setLineWidth(0.5);doc.rect(M,y0-10,qs,qs);drawQR(doc,pl,M+4,y0-6,qs-8,'L')}
+      doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(pl?T2('Scan to pay','Escanea para pagar')+'  ·  '+money(c.balance):T2('Pay with','Pagar con'),tx,y0);let ty=y0+13;
+      doc.setFontSize(8.5);const mref=T2('Memo: ','Referencia: ')+payRef(d);doc.text(mref,tx,ty);doc.setFont('helvetica','normal');doc.setTextColor(90);doc.text(T2('  (write it in your payment note)','  (escríbela en la nota de tu pago)'),tx+doc.getTextWidth(mref)+4,ty);doc.setTextColor(0);ty+=12;
+      rows.forEach(r=>{if(r.lk){doc.setTextColor(0,0,200);doc.text(r.tl,tx,ty);doc.link(tx,ty-8,tw,r.tl.length*10,{url:r.lk});doc.setTextColor(0)}else doc.text(r.tl,tx,ty);ty+=r.tl.length*10+2});
+      if(pl){doc.setFontSize(7.5);doc.setTextColor(110);doc.text(doc.splitTextToSize(T2('Card, bank or crypto. Crypto amounts are calculated when you pay.','Tarjeta, banco o cripto. El monto en cripto se calcula al momento de pagar.'),tw),tx,ty+4);doc.setTextColor(0);ty+=16}
+      y=Math.max(ty,y0-10+qs)+14;
       doc.setFontSize(10);
     }
   }
-  if(d.notes){const tl=doc.splitTextToSize(notesOut(d),W-2*M);need(20+tl.length*13);doc.setFont('helvetica','bold');doc.text(T2('Notes','Notas'),M,y);y+=14;doc.setFont('helvetica','normal');doc.text(tl,M,y);y+=tl.length*13}
+  if(d.notes){doc.setFontSize(9);const tl=doc.splitTextToSize(notesOut(d),W-2*M);need(16+tl.length*11);doc.setFont('helvetica','bold');doc.text(T2('Notes','Notas'),M,y);y+=12;doc.setFont('helvetica','normal');doc.text(tl,M,y);y+=tl.length*11}
   {const ct=d.contractTerms!==undefined?d.contractTerms:(p.contractTerms||'');
    if(ct){y+=10;doc.setFontSize(9);const tl=doc.splitTextToSize(ct,W-2*M);need(20+Math.min(tl.length,40)*11);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(T2('Terms & Conditions','Términos y condiciones'),M,y);y+=13;doc.setFont('helvetica','normal');doc.setFontSize(8.5);for(const ln of tl){need(11);doc.text(ln,M,y);y+=11}}
-   const sg=d.sig;y+=16;need(140);doc.setFontSize(9);doc.setFont('helvetica','normal');
-   doc.text(doc.splitTextToSize(dl==='es'?`Al firmar abajo, el cliente acepta el trabajo, el precio y los términos de ${isEst?'este presupuesto':'esta factura'} y autoriza a ${p.company||'el contratista'} a comenzar.`:`By signing below, the customer accepts the work, price and terms described in this ${isEst?'estimate':'invoice'} and authorizes ${p.company||'the contractor'} to proceed.`,W-2*M),M,y);y+=26;
-   const cw=(W-2*M-30)/2,boxH=60;
-   const col=(x,label,img,name,date)=>{if(img){try{doc.addImage(img,'PNG',x,y,Math.min(cw,180),boxH)}catch(e){}}doc.setDrawColor(0);doc.line(x,y+boxH+4,x+cw,y+boxH+4);doc.setFontSize(8);doc.setTextColor(110);doc.text(label,x,y+boxH+15);doc.setTextColor(0);doc.setFontSize(9.5);doc.text(name||T2('Printed name: ','Nombre: ')+'______________________',x,y+boxH+28);doc.text(date?(T2('Date: ','Fecha: ')+date):T2('Date: ','Fecha: ')+'____________',x,y+boxH+41)};
+   const sg=d.sig;y+=12;need(112);doc.setFontSize(8.5);doc.setFont('helvetica','normal');
+   doc.text(doc.splitTextToSize(dl==='es'?`Al firmar abajo, el cliente acepta el trabajo, el precio y los términos de ${isEst?'este presupuesto':'esta factura'} y autoriza a ${p.company||'el contratista'} a comenzar.`:`By signing below, the customer accepts the work, price and terms described in this ${isEst?'estimate':'invoice'} and authorizes ${p.company||'the contractor'} to proceed.`,W-2*M),M,y);y+=18;
+   const cw=(W-2*M-30)/2,boxH=46;
+   const col=(x,label,img,name,date)=>{if(img){try{doc.addImage(img,'PNG',x,y,Math.min(cw,180),boxH)}catch(e){}}doc.setDrawColor(0);doc.line(x,y+boxH+4,x+cw,y+boxH+4);doc.setFontSize(7.5);doc.setTextColor(110);doc.text(label,x,y+boxH+14);doc.setTextColor(0);doc.setFontSize(9);doc.text(name||T2('Printed name: ','Nombre: ')+'______________________',x,y+boxH+26);doc.text(date?(T2('Date: ','Fecha: ')+date):T2('Date: ','Fecha: ')+'____________',x,y+boxH+38)};
    col(M,((S.profile.sellerLabel||'').trim()||T2('Seller','Vendedor')).toUpperCase(),p.sig,p.sigName||p.company||'',p.sig?(sg?new Date(sg.at).toLocaleDateString(loc):dateIn(d.date,dl)):'');
    col(M+cw+30,T2('CUSTOMER SIGNATURE','FIRMA DEL CLIENTE'),sg&&sg.img,sg?sg.name:'',sg?new Date(sg.at).toLocaleString(loc,{dateStyle:'medium',timeStyle:'short'}):'');
-   y+=boxH+52;if(sg){doc.setFontSize(7);doc.setTextColor(130);doc.text(T2('Signed electronically on ','Firmado electrónicamente el ')+new Date(sg.at).toISOString()+T2(' · Document ID ',' · ID del documento ')+sg.hash+(sg.seal&&sg.seal.txid?T2(' · Sealed on BSV tx ',' · Sellado en BSV tx ')+sg.seal.txid.slice(0,16):''),M,y);doc.setTextColor(0);y+=12}}
+   y+=boxH+48;if(sg){doc.setFontSize(7);doc.setTextColor(130);doc.text(T2('Signed electronically on ','Firmado electrónicamente el ')+new Date(sg.at).toISOString()+T2(' · Document ID ',' · ID del documento ')+sg.hash+(sg.seal&&sg.seal.txid?T2(' · Sealed on BSV tx ',' · Sellado en BSV tx ')+sg.seal.txid.slice(0,16):''),M,y);doc.setTextColor(0);y+=12}}
   if(d.includePhotos!==false&&(d.photos||[]).length){
     doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(T2('Job photos','Fotos del trabajo'),M,M);if(photosShared(d)){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(0,0,200);const pt=T2('See them in full size online','Verlas en tamaño completo en línea');doc.text(pt,W-M,M,{align:'right'});doc.link(W-M-doc.getTextWidth(pt),M-9,doc.getTextWidth(pt),12,{url:photosLink(d)});doc.setTextColor(0)}
     const cw=(W-2*M-20)/3,ch=cw;let k=0;
@@ -2254,7 +2274,7 @@ const A={
   newMethod:()=>showSheet(methodEditor()),
   editMethod:e=>showSheet(methodEditor(S.wallet[e.dataset.id])),
   toggleMethod:e=>{const m=S.wallet[e.dataset.id];m.enabled=!m.enabled;commit()},
-  saveMethod:()=>{if(PRESETS[M.type]?.ach){if(!M.holder)M.holder=S.profile.company||'';M.acctType=M.acctType||'Checking';if(!abaOK(M.routing)){toast(t('achBadRouting'));return}if(!(M.account||'').replace(/\D/g,'')){toast(t('achAccount'));return}M.address=achText(M)}if(!M.address&&!(M.subaddresses||[]).length){toast(t('addressOrHandle'));return}M.address=(M.address||'').trim();if(PRESETS[M.type]?.stable&&!M.network)M.network=PRESETS[M.type].nets[0];const prev=S.wallet[M.id];if(prev)M.used=prev.used||M.used;S.wallet[M.id]=M;M=null;closeSheet();commit();toast(t('saved'))},
+  saveMethod:()=>{if(PRESETS[M.type]?.ach){if(!M.holder)M.holder=S.profile.company||'';M.acctType=M.acctType||'Checking';if(!abaOK(M.routing)){toast(t('achBadRouting'));return}if(!(M.account||'').replace(/\D/g,'')){toast(t('achAccount'));return}M.address=achText(M)}if(M.type==='btc'&&(M.xpub||'').trim()&&!btcXpubOK(M)){toast(t('looksWrong'));return}if(!M.address&&!(M.subaddresses||[]).length&&!btcXpubOK(M)){toast(t('addressOrHandle'));return}M.xpub=(M.xpub||'').trim();M.address=(M.address||'').trim();if(PRESETS[M.type]?.stable&&!M.network)M.network=PRESETS[M.type].nets[0];const prev=S.wallet[M.id];if(prev){M.used=prev.used||M.used;if(prev.xpub===M.xpub)M.next=Math.max(prev.next||0,M.next||0)}S.wallet[M.id]=M;M=null;closeSheet();commit();toast(t('saved'))},
   askDelMethod:()=>{$('#delZone').innerHTML=`<div class="confirm"><p style="margin:0 0 10px">${t('confirmDel')}</p><div class="btns" style="margin:0"><button class="btn" data-act="back0">${t('cancel')}</button><button class="btn bad" data-act="delMethod">${t('yesDel')}</button></div></div>`},
   delMethod:()=>{delete S.wallet[M.id];M=null;closeSheet();commit()},
   settings:()=>showSheet(settingsSheet()),
@@ -2318,6 +2338,7 @@ document.addEventListener('input',e=>{
     if(el.dataset.m==='subaddresses')M.subaddresses=el.value.split(/\s+/).filter(Boolean);
     else M[el.dataset.m]=el.value;
     if(el.dataset.m==='type'){M.network=PRESETS[M.type]?.stable?PRESETS[M.type].nets[0]:'';redrawSheet();return}
+    if(el.dataset.m==='xpub'){const h=$('#m-xpv');if(h)h.innerHTML=btcXpubHelp(M)}
     const v=$('#m-valid');if(v){const ok=addrValid(M);v.textContent=ok?'':t('looksWrong');v.className='small '+(ok?'':'red')}
   }
 });
