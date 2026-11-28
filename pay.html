@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
@@ -31,6 +32,7 @@ h2{font-size:15px;margin:0 0 8px}
 .btn.p{background:#4D6BFF;border-color:#4D6BFF}
 .note{color:#E0A83A;font-size:13px;margin:10px 0 0}
 .ok{color:#3ddc97;font-size:13px;margin:8px 0 0}
+.trust{border-radius:12px;padding:10px 12px;margin:12px 0 4px;font-size:13.5px;line-height:1.4}.trust.good{background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.45);color:#3ddc97}.trust.warn{background:rgba(224,168,58,.1);border:1px solid rgba(224,168,58,.5);color:#E0A83A}.trust-sub{color:#9aa3ad;font-size:12px;margin-top:4px}
 .small{color:#9AA0AB;font-size:13px;margin:8px 0 0}
 .bad{border:1px solid #E0A83A;color:#E0A83A;border-radius:12px;padding:14px}
 .field{margin:10px 0}.field label{display:block;color:#9AA0AB;font-size:13px;margin-bottom:4px}
@@ -78,8 +80,10 @@ h2{font-size:15px;margin:0 0 8px}
     /* short link: the invoice's payment details wait in the cloud under the token, so WhatsApp or texts cannot cut the link */
     if(!CFG.supabaseUrl){fail(T.bad);return}
     app.textContent=es?'Cargando…':'Loading…';
-    fetch(CFG.supabaseUrl+'/rest/v1/rpc/sign_doc',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify({p_tok:short[1]})})
-      .then(function(r){if(!r.ok)throw new Error('http');return r.json()}).then(function(rows){var o=rows&&rows[0]?JSON.parse(rows[0].doc):null;if(!valid(o)){fail(T.bad);return}
+    /* pay_doc also tells us who made the link: a seller account that the server checked (cannot be copied by someone else) */
+    var rpc=function(fn){return fetch(CFG.supabaseUrl+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify({p_tok:short[1]})}).then(function(r){if(!r.ok)throw new Error('http');return r.json()})};
+    rpc('pay_doc').catch(function(){return rpc('sign_doc')})
+      .then(function(rows){var o=rows&&rows[0]?JSON.parse(rows[0].doc):null;if(!valid(o)){fail(T.bad);return}o.__since=rows[0].seller_since||null;o.__short=true;
         if((o.l==='es'||o.l==='en')&&(o.l==='es')!==es){try{localStorage.setItem('obrero-pl-'+short[1],o.l);location.reload();return}catch(e){}}main(o)})
       .catch(function(){fail(es?'No pude cargar la factura. Revisa tu internet y abre el link otra vez.':'Could not load the invoice. Check your internet and open the link again.')});
     return;
@@ -88,6 +92,13 @@ h2{font-size:15px;margin:0 0 8px}
   try{var s=raw.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';o0=JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){o0=null}
   if(!valid(o0)){fail(T.bad);return}
   main(o0);
+  /* anti-scam box: how long this seller has used the app. A brand-new seller or an unverified link gets a clear warning. */
+  function trustBox(o){var b=el('div','trust'),days=o.__since?Math.floor((Date.now()-new Date(o.__since).getTime())/864e5):-1;
+    var since=o.__since?new Date(o.__since).toLocaleDateString(es?'es':'en-US',{month:'short',year:'numeric'}):'';
+    if(days>=14){b.className='trust good';b.textContent=(es?'🛡️ Vendedor verificado en Invoice Free del Obrero desde ':'🛡️ Verified seller on Invoice Free del Obrero since ')+since+'.'}
+    else if(days>=0){b.className='trust warn';b.textContent=es?'⚠️ Vendedor nuevo en la app (menos de 2 semanas). Antes de pagar, confirma por teléfono con la persona que conoces.':'⚠️ New seller on the app (less than 2 weeks). Before paying, confirm by phone with the person you know.'}
+    else{b.className='trust warn';b.textContent=es?'⚠️ Este link no está verificado. Antes de pagar, confirma la cantidad y los datos con el vendedor por teléfono.':'⚠️ This link is not verified. Before paying, confirm the amount and details with the seller by phone.'}
+    var s=el('div','trust-sub',es?'Nunca pagues a una cuenta que no reconoces. Esta página no recibe dinero: tu pago va directo al vendedor.':'Never pay an account you do not recognize. This page never receives money: your payment goes straight to the seller.');b.appendChild(s);return b}
   function main(o){
   var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   var cur=/^[A-Z]{3}$/.test(o.cur)?o.cur:'USD',bal=+o.b,memo=String(o.mm||'').replace(/[^A-Za-z0-9-]/g,'').slice(0,24),seller=String(o.s||'').slice(0,80);
@@ -154,6 +165,7 @@ h2{font-size:15px;margin:0 0 8px}
   app.textContent='';
   app.appendChild(el('h1',null,(seller?T.payTo+' '+seller+' · ':'')+T.inv+' #'+String(o.n).slice(0,20)));
   app.appendChild(el('div','due',money(bal)));
+  app.appendChild(trustBox(o));
   if(memo){var mp=el('div','memo');mp.appendChild(el('span',null,T.memo));mp.appendChild(el('b',null,memo));app.appendChild(mp)}
   if(/^[0-9a-f]{32}$/.test(o.ph||'')){var fl=el('a','btn',es?'📷 Ver fotos del trabajo':'📷 See job photos');fl.href=new URL('fotos.html',location.href).href.split(/[?#]/)[0]+'#t='+o.ph+'&l='+(es?'es':'en');fl.target='_blank';fl.rel='noopener';fl.style.display='flex';fl.style.margin='10px 0';app.appendChild(fl)}
   if(!ms.length){app.appendChild(el('div','bad',T.none));return}

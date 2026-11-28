@@ -2,6 +2,7 @@
 <html lang="es" translate="no">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Invoice Free del Obrero</title>
 <meta name="description" content="Free, open-source invoicing for roofers and tradespeople. English / Español. Your data stays on your device.">
@@ -1277,6 +1278,7 @@ function paySheet(id){const d=S.docs[id];const bal=calc(d).balance;return{live:f
   const ms=['Check','Zelle','ACH','Cash','Card','Cash App','Venmo','PayPal',...methods().filter(m=>!PRESETS[m.type]?.fiat).map(m=>m.name||PRESETS[m.type]?.label),'Other'];
   const uniq=[...new Set(ms)];
   return sheetHead(t('recordPayment')+' · #'+d.number,{close:true})+`<div class="wrap sheet-b"><div style="margin-top:14px"></div>
+  <p class="small" style="margin:0 0 10px;color:var(--warn,#E0A83A)">🔎 ${rt('Antes de registrar, revisa que el dinero ya llegó a tu banco o billetera. Un aviso de "ya pagué" no es un pago.','Before recording, check that the money is already in your bank or wallet. An "I paid" message is not a payment.')}</p>
   <div class="field"><label for="p-amt">${t('amount')} (${ccy()})</label><input class="in num" id="p-amt" type="number" step="0.01" inputmode="decimal" value="${bal>0?bal.toFixed(2):''}"></div>
   <div class="grid2"><div class="field"><label for="p-date">${t('date')}</label><input class="in" id="p-date" type="date" value="${todayISO()}"></div>
   <div class="field"><label for="p-m">${t('method')}</label><select class="in" id="p-m">${uniq.map(m=>`<option>${esc(m)}</option>`).join('')}</select></div></div>
@@ -1679,7 +1681,11 @@ function payLink(d){if(!d||d.kind==='estimate')return '';const o=payData(d);if(!
 const payUp={};
 async function ensurePayShort(d){if(!d||d.kind==='estimate'||!menuCloudOK())return;const o=payData(d);if(!o.m.length||+o.b<=0)return;const key=JSON.stringify(o);if(d.payTok&&d.payKey===key)return;
   if(payUp[d.id])return payUp[d.id];
-  payUp[d.id]=(async()=>{try{if(!d.payTok){d.payTok=newTok();d.paySecret=newTok()}await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key});const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payKey=key;persist()}catch(e){}finally{delete payUp[d.id]}})();
+  payUp[d.id]=(async()=>{try{if(!d.payTok){d.payTok=newTok();d.paySecret=newTok()}
+    /* seller account: proves to the customer that this link comes from the same seller as always (anti-scam) */
+    if(!/^[0-9a-f]{32}$/.test(S.profile.sellerId||'')){S.profile.sellerId=newTok();S.profile.sellerSecret=newTok();persist()}
+    try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret})}
+    catch(e){if(/Too many|busy|full/i.test(e.message||''))throw e;await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payKey=key;persist()}catch(e){}finally{delete payUp[d.id]}})();
   return payUp[d.id]}
 async function sharePayLink(d){await ensurePayShort(d);const l=payLink(d);if(!l){toast(rt('Agrega un método de pago en Mi cartera','Add a payment method in My wallet'));return}
   const txt=rt('Paga la factura #','Pay invoice #')+d.number+' · '+money(calc(d).balance);
