@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
@@ -47,7 +47,9 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
    Seal output: OP_FALSE OP_RETURN push("obrero") push(32-byte invoice fingerprint) [push(32-byte tag)]
    tag = SHA-256 of ["obrero-ref-1", memo, invoice #, total] -> anyone holding the invoice can rebuild it from the paper. */
 (function(){
-  var es=(navigator.language||'es').toLowerCase().indexOf('es')===0;
+  /* English by default; a small button at the bottom switches to Spanish and this phone remembers it */
+  var es=false;try{es=localStorage.getItem('obrero-seal-lang')==='es'}catch(e){}
+  function langBtn(){var b=el('button','link',es?'English':'Español');b.type='button';b.style.cssText='display:block;margin:6px auto 0;background:none;border:0;color:inherit;text-decoration:underline;font:inherit;cursor:pointer';b.onclick=function(){try{localStorage.setItem('obrero-seal-lang',es?'en':'es')}catch(e){}location.reload()};return b}
   var T=es?{
     title:'Verificar factura',lead:'Comprueba que una factura es la misma que se selló en la cadena Bitcoin SV. Sirve para quien la manda y para quien la recibe.',
     memo:'Referencia (Memo)',num:'# de factura',total:'Total de la factura',check:'Verificar',checking:'Revisando la cadena Bitcoin SV…',
@@ -186,7 +188,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
       t.appendChild(dt2);app.appendChild(t);
     }
     var again=el('a','link',T.other);again.href=location.pathname;again.onclick=function(){location.hash='';location.reload();return false};app.appendChild(again);
-    app.appendChild(el('p','foot',T.foot));
+    app.appendChild(el('p','foot',T.foot));app.appendChild(langBtn());
   }
   /* Checks one transaction on chain. need = list of hex strings that must be inside the seal output. */
   function checkTx(n,t,need){
@@ -228,7 +230,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     iRef.value=q.get('r')||'';iNum.value=q.get('i')||'';iAmt.value=q.get('a')||'';
     var msg=el('p','small');f.appendChild(msg);
     var b=el('button',null,T.check);b.type='submit';f.appendChild(b);
-    app.appendChild(f);app.appendChild(el('p','foot',T.foot));
+    app.appendChild(f);app.appendChild(el('p','foot',T.foot));app.appendChild(langBtn());
     f.onsubmit=function(ev){ev.preventDefault();
       var ref={r:normRef(iRef.value),i:normNum(iNum.value),a:normAmt(iAmt.value)};
       if(!ref.r||!ref.i||+ref.a<=0){msg.textContent=T.fill;return}
