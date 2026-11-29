@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Terms & Privacy · Invoice Free del Obrero</title>
+<link rel="icon" href="icon-192.png">
+<style>
+html,body{margin:0;background:#000;color:#e9ecf1;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.55}
+main{max-width:720px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:26px;margin:8px 0 4px}h2{font-size:20px;margin:30px 0 8px;padding-top:12px;border-top:1px solid #23262c}h3{font-size:16px;margin:18px 0 4px}
+p,li{color:#c9ced6}a{color:#7f96ff}.sub{color:#9aa3ad;font-size:13px;margin:0 0 14px}
+.seg{display:flex;gap:8px;margin:12px 0}.seg a{flex:1;text-align:center;padding:9px;border:1px solid #2a2e35;border-radius:10px;text-decoration:none;color:#e9ecf1}.seg a[aria-current]{background:#4f6bff;border-color:#4f6bff}
+.toc{display:flex;gap:14px;font-size:14px;margin-bottom:6px}.box{border:1px solid #2a2e35;border-radius:12px;padding:12px 14px;background:#0d0f12}
+ul{padding-left:20px}li{margin:4px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script>
+(function(){
+  var q=new URLSearchParams(location.search),es=q.get('l')?q.get('l')==='es':(navigator.language||'en').toLowerCase().indexOf('es')===0;
+  var mail=(window.OBRERO_CONFIG&&OBRERO_CONFIG.contactEmail)||'';
+  var M=function(subj){return mail?'<a href="mailto:'+mail+'?subject='+encodeURIComponent(subj)+'">'+mail+'</a>':''};
+  var DATE=es?'29 de noviembre de 2026':'November 29, 2026';
+  var EN=`
+<h1>Terms & Privacy</h1><p class="sub">Invoice Free del Obrero · Last updated ${DATE} · Beta</p>
+<div class="toc"><a href="#terms">Terms of use</a><a href="#privacy">Privacy policy</a><a href="#report">Report abuse</a></div>
+<div class="box">In short: the app is free. It never touches your money: payments go straight from your customer to you. Your data lives on your phone, and what you back up or share is encrypted on your phone first. We do not sell data, show ads or track you.</div>
+
+<h2 id="terms">Terms of use</h2>
+<h3>1. What the app is</h3>
+<p>Invoice Free del Obrero ("the app") helps you write invoices and estimates, collect signatures, share payment details and seal documents on the Bitcoin SV blockchain. It is offered free of charge, as a beta, by its creator ("we").</p>
+<h3>2. We never handle your money</h3>
+<p>The app is not a bank, payment processor, money transmitter, exchange or wallet. It only shows your customer the payment methods you entered (for example card links, bank details, money apps or crypto addresses). Every payment goes directly from your customer to you, through services you choose. Those services have their own terms and fees. We cannot reverse, refund, hold or recover any payment.</p>
+<h3>3. Your responsibilities</h3>
+<ul>
+<li>The documents you create are yours. You are responsible for their content, prices, taxes and for following the laws that apply to your business.</li>
+<li>Always check that money arrived in your bank or wallet before marking an invoice paid. An "I paid" message from a customer is not a payment.</li>
+<li>Check your payment details (addresses, accounts, links) before sending. A wrong address can mean lost money.</li>
+<li>Keep your account safe: your password, your 12-word phrase and your recovery code. We cannot recover them for you.</li>
+<li>Back up your data. If you lose your phone without a backup, your data cannot be recovered.</li>
+</ul>
+<h3>4. Not allowed</h3>
+<p>You may not use the app to scam or deceive anyone, to pretend to be another person or business, to request payment for things that were not agreed, to share illegal content, to harass anyone, or to attack or overload the service. We may remove shared links, photos or accounts used this way, and report illegal activity to the authorities.</p>
+<h3>5. Bitcoin SV seals</h3>
+<p>When you seal a document, a fingerprint (a SHA-256 hash) is written to the public Bitcoin SV blockchain. No names, amounts or addresses are written there. Anything written to a blockchain is permanent and cannot be deleted by anyone, including us. A seal proves that a document existed in that exact form at that time. It does not prove that the content is true or that a contract is valid.</p>
+<h3>6. Crypto prices</h3>
+<p>Crypto amounts on payment pages are estimates from public price services and can change by the minute. The amount in your invoice's currency is what counts.</p>
+<h3>7. Free beta, no warranty</h3>
+<p>The app is provided "as is" and "as available", without warranties of any kind. It may have errors, change, or stop. To the maximum extent allowed by law, we are not liable for lost data, lost profits, unpaid invoices, payments sent to the wrong place, or any indirect damages. Some features may become part of a paid plan in the future; we will tell you before anything you use stops being free.</p>
+<h3>8. Changes</h3>
+<p>We may update these terms. The date at the top shows the latest version. If you keep using the app after a change, you accept the new terms.</p>
+
+<h2 id="privacy">Privacy policy</h2>
+<h3>What stays on your phone</h3>
+<p>Your business info, customers, invoices, estimates, expenses, photos and settings are stored on your phone. Nothing leaves your phone unless you turn on a backup, share a link or use a feature that needs the cloud.</p>
+<h3>Backups (optional)</h3>
+<ul>
+<li><b>12-word phrase:</b> your data is encrypted on your phone before it is uploaded. No one else can read it.</li>
+<li><b>Email account:</b> we keep your email address to let you sign in. Your data is encrypted on your phone with your password before upload, and a recovery code lets you get it back if you forget the password. Accounts created before Nov 29, 2026 stay unencrypted until you tap "Encrypt my cloud copy".</li>
+</ul>
+<h3>Links you share</h3>
+<p>Payment, signing, photo and seal links created since Nov 29, 2026 are encrypted on your phone. The key travels only inside the link, after the "#", which browsers never send to any server. Older links were stored as readable text. Shared job photos and remote signature images are deleted automatically after 12 months.</p>
+<h3>What the service keeps</h3>
+<ul>
+<li>A random seller ID and the date you first created a payment link, to show customers "Verified seller since…".</li>
+<li>Fingerprints (hashes) of sealed documents and their blockchain transaction IDs.</li>
+<li>If you turn on phone alerts: the push address your browser gives us, to send you alerts.</li>
+<li>To block abuse, we count requests per internet connection using a scrambled fingerprint of the IP address that changes every day. We do not store IP addresses, and the counts are deleted after one day.</li>
+</ul>
+<h3>Services involved</h3>
+<ul>
+<li><b>Supabase</b>: hosts the database and backups.</li>
+<li><b>GitHub Pages</b>: hosts the app files. Like any web host, it may keep standard access logs.</li>
+<li><b>Apple / Google / Mozilla push services</b>: deliver phone alerts. Alerts are encrypted.</li>
+<li><b>CoinGecko</b>: crypto prices on payment pages. <b>WhatsOnChain</b>: reads the blockchain to verify seals. These are contacted from the viewer's browser.</li>
+<li><b>Payment services</b> you add (Stripe, PayPal, banks, wallets…): your customer goes to them directly, under their own privacy policies.</li>
+</ul>
+<h3>What we never do</h3>
+<p>No ads, no tracking or analytics, no selling or renting data, no reading your encrypted data.</p>
+<h3>Your rights</h3>
+<p>You can export or delete the data on your phone at any time (More → Import / export, and Account → Sign out and delete). To delete your cloud backup or ask what we hold, write to ${M('Privacy request')}. Depending on where you live (for example the EU, UK, California or Mexico), you may have extra rights of access, correction, deletion and objection; we will honor them.</p>
+<h3>Children</h3>
+<p>The app is for adults running a business. It is not meant for children under 16.</p>
+
+<h2 id="report">Report abuse</h2>
+<p>If someone used this app to scam you, impersonate a business, or share something illegal, write to ${M('Abuse report')}. Include the link you received. We will review it and remove what breaks these terms.</p>
+<p class="sub">Questions: ${M('Question about Invoice Free del Obrero')}</p>`;
+  var ES=`
+<h1>Términos y privacidad</h1><p class="sub">Invoice Free del Obrero · Última actualización: ${DATE} · Beta</p>
+<div class="toc"><a href="#terms">Términos de uso</a><a href="#privacy">Aviso de privacidad</a><a href="#report">Reportar abuso</a></div>
+<div class="box">En resumen: la app es gratis. Nunca toca tu dinero: el pago va directo de tu cliente a ti. Tus datos viven en tu teléfono, y lo que respaldas o compartes se cifra primero en tu teléfono. No vendemos datos, no hay anuncios y no te rastreamos.</div>
+
+<h2 id="terms">Términos de uso</h2>
+<h3>1. Qué es la app</h3>
+<p>Invoice Free del Obrero ("la app") te ayuda a hacer facturas y presupuestos, recibir firmas, compartir tus datos de pago y sellar documentos en la blockchain de Bitcoin SV. Se ofrece gratis, como beta, por su creador ("nosotros").</p>
+<h3>2. Nunca manejamos tu dinero</h3>
+<p>La app no es un banco, procesador de pagos, remesadora, casa de cambio ni billetera. Solo le muestra a tu cliente las formas de pago que tú pusiste (por ejemplo links de tarjeta, datos de banco, apps de dinero o direcciones de cripto). Cada pago va directo de tu cliente a ti, por los servicios que tú elijas, con sus propios términos y comisiones. No podemos revertir, devolver, retener ni recuperar ningún pago.</p>
+<h3>3. Tus responsabilidades</h3>
+<ul>
+<li>Los documentos que creas son tuyos. Tú respondes por su contenido, precios, impuestos y por cumplir las leyes de tu negocio.</li>
+<li>Revisa siempre que el dinero llegó a tu banco o billetera antes de marcar una factura como pagada. Un mensaje de "ya pagué" no es un pago.</li>
+<li>Revisa tus datos de pago (direcciones, cuentas, links) antes de enviar. Una dirección equivocada puede hacer que se pierda dinero.</li>
+<li>Cuida tu cuenta: tu contraseña, tu frase de 12 palabras y tu código de rescate. No los podemos recuperar por ti.</li>
+<li>Respalda tus datos. Si pierdes el teléfono sin respaldo, no se pueden recuperar.</li>
+</ul>
+<h3>4. No está permitido</h3>
+<p>No puedes usar la app para estafar o engañar, hacerte pasar por otra persona o negocio, cobrar cosas que no se acordaron, compartir contenido ilegal, acosar a nadie, ni atacar o saturar el servicio. Podemos quitar links, fotos o cuentas usadas así, y reportar actividad ilegal a las autoridades.</p>
+<h3>5. Sellos en Bitcoin SV</h3>
+<p>Al sellar un documento, se escribe una huella (un hash SHA-256) en la blockchain pública de Bitcoin SV. Ahí no se escriben nombres, montos ni direcciones. Lo que se escribe en una blockchain es permanente y nadie lo puede borrar, ni nosotros. Un sello prueba que un documento existía exactamente así en esa fecha. No prueba que su contenido sea cierto ni que un contrato sea válido.</p>
+<h3>6. Precios de cripto</h3>
+<p>Los montos en cripto de las páginas de pago son estimados de servicios públicos de precios y cambian minuto a minuto. Lo que cuenta es el monto en la moneda de tu factura.</p>
+<h3>7. Beta gratis, sin garantía</h3>
+<p>La app se ofrece "tal cual" y "según disponibilidad", sin garantías de ningún tipo. Puede tener errores, cambiar o dejar de funcionar. En la medida que permita la ley, no respondemos por datos perdidos, ganancias perdidas, facturas no pagadas, pagos enviados al lugar equivocado ni daños indirectos. Algunas funciones podrían ser parte de un plan de pago en el futuro; te avisaremos antes de que algo que usas deje de ser gratis.</p>
+<h3>8. Cambios</h3>
+<p>Podemos actualizar estos términos. La fecha de arriba muestra la última versión. Si sigues usando la app después de un cambio, aceptas los nuevos términos.</p>
+
+<h2 id="privacy">Aviso de privacidad</h2>
+<h3>Lo que se queda en tu teléfono</h3>
+<p>Los datos de tu negocio, clientes, facturas, presupuestos, gastos, fotos y ajustes se guardan en tu teléfono. Nada sale de tu teléfono a menos que actives un respaldo, compartas un link o uses una función que necesita la nube.</p>
+<h3>Respaldos (opcionales)</h3>
+<ul>
+<li><b>Frase de 12 palabras:</b> tus datos se cifran en tu teléfono antes de subirse. Nadie más los puede leer.</li>
+<li><b>Cuenta con email:</b> guardamos tu correo para que puedas entrar. Tus datos se cifran en tu teléfono con tu contraseña antes de subirse, y un código de rescate te permite recuperarlos si olvidas la contraseña. Las cuentas creadas antes del 29 de noviembre de 2026 siguen sin cifrar hasta que toques "Cifrar mi copia en la nube".</li>
+</ul>
+<h3>Links que compartes</h3>
+<p>Los links de pago, firma, fotos y sello creados desde el 29 de noviembre de 2026 se cifran en tu teléfono. La llave va solo dentro del link, después del "#", y los navegadores nunca mandan esa parte a ningún servidor. Los links anteriores se guardaron como texto legible. Las fotos compartidas y las imágenes de firmas remotas se borran solas a los 12 meses.</p>
+<h3>Lo que guarda el servicio</h3>
+<ul>
+<li>Un número de vendedor al azar y la fecha de tu primer link de pago, para mostrar "Vendedor verificado desde…".</li>
+<li>Las huellas (hashes) de los documentos sellados y sus números de transacción en la blockchain.</li>
+<li>Si activas las alertas: la dirección de notificaciones que nos da tu navegador, para mandarte avisos.</li>
+<li>Para frenar abusos, contamos las peticiones por conexión usando una huella revuelta de la IP que cambia cada día. No guardamos direcciones IP, y los conteos se borran al día siguiente.</li>
+</ul>
+<h3>Servicios que participan</h3>
+<ul>
+<li><b>Supabase</b>: aloja la base de datos y los respaldos.</li>
+<li><b>GitHub Pages</b>: aloja los archivos de la app. Como cualquier hosting, puede guardar registros normales de acceso.</li>
+<li><b>Servicios de notificaciones de Apple / Google / Mozilla</b>: entregan los avisos al celular. Los avisos van cifrados.</li>
+<li><b>CoinGecko</b>: precios de cripto en las páginas de pago. <b>WhatsOnChain</b>: lee la blockchain para verificar sellos. Se contactan desde el navegador de quien abre la página.</li>
+<li><b>Servicios de pago</b> que tú agregues (Stripe, PayPal, bancos, billeteras…): tu cliente va directo a ellos, bajo sus propios avisos de privacidad.</li>
+</ul>
+<h3>Lo que nunca hacemos</h3>
+<p>Sin anuncios, sin rastreo ni analíticas, sin vender ni rentar datos, sin leer tus datos cifrados.</p>
+<h3>Tus derechos</h3>
+<p>Puedes exportar o borrar los datos de tu teléfono cuando quieras (Más → Importar / exportar, y Cuenta → Cerrar sesión y borrar). Para borrar tu respaldo en la nube o preguntar qué datos tenemos, escribe a ${M('Solicitud de privacidad')}. Según dónde vivas (por ejemplo la UE, Reino Unido, California o México), puedes tener derechos adicionales de acceso, corrección, borrado y oposición; los respetamos.</p>
+<h3>Menores</h3>
+<p>La app es para adultos con un negocio. No está pensada para menores de 16 años.</p>
+
+<h2 id="report">Reportar abuso</h2>
+<p>Si alguien usó esta app para estafarte, hacerse pasar por un negocio o compartir algo ilegal, escribe a ${M('Reporte de abuso')}. Incluye el link que recibiste. Lo revisaremos y quitaremos lo que rompa estos términos.</p>
+<p class="sub">Preguntas: ${M('Pregunta sobre Invoice Free del Obrero')}</p>`;
+  document.documentElement.lang=es?'es':'en';document.title=es?'Términos y privacidad · Invoice Free del Obrero':'Terms & Privacy · Invoice Free del Obrero';
+  var here=location.pathname.split('/').pop()||'legal.html',h=location.hash;
+  document.getElementById('app').innerHTML='<div class="seg"><a href="'+here+'?l=en'+h+'"'+(es?'':' aria-current="true"')+'>English</a><a href="'+here+'?l=es'+h+'"'+(es?' aria-current="true"':'')+'>Español</a></div>'+(es?ES:EN);
+  if(h){var t=document.getElementById(h.slice(1));if(t)t.scrollIntoView()}
+})();
+</script>
+</body>
+</html>

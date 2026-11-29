@@ -402,6 +402,7 @@ Object.assign(A,{
 
 /* hooks used by index.html */
 window.cloudEnabled=()=>ENABLED;
+window.cloudHasAccount=()=>!!ACC;
 window.cloudWelcomeButtons=()=>ENABLED?`<button class="btn outline" data-act="welcomeLogin">${t('haveAccount')}</button>`:'';
 window.cloudHomeBanner=()=>ENABLED&&!ACC&&hasLocalData()?`<div class="banner" style="border-color:var(--accent)">${ic('user',2)}<div><p>${t('protectBanner')}</p><button class="textbtn" data-act="accountOpen">${t('createAccount')}</button></div></div>`:'';
 window.cloudMoreRow=()=>ENABLED?`<button class="mrow" data-act="accountOpen"><span>${t('account')}</span><span class="small">${ACC?t('mode_'+ACC.mode):t('accountSub')}</span></button>`:'';

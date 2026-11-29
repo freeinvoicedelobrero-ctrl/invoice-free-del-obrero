@@ -477,6 +477,7 @@ function renderWelcome(){
   <div style="display:flex;flex-direction:column;gap:10px">
   <button class="btn primary" data-act="getStarted">${S.profile.started?t('welcomeBack'):t('getStarted')}</button>
   ${window.cloudWelcomeButtons?window.cloudWelcomeButtons():''}
+  <p class="small" style="text-align:center;margin:2px 0 0">${rt('Al continuar aceptas los','By continuing you agree to the')} <a href="legal.html?l=${lang}#terms" target="_blank" rel="noopener" style="color:inherit">${rt('Términos','Terms')}</a> ${rt('y el','and')} <a href="legal.html?l=${lang}#privacy" target="_blank" rel="noopener" style="color:inherit">${rt('Aviso de privacidad','Privacy policy')}</a>.</p>
   ${installEvt?`<button class="btn outline" data-act="install">${t('install')}</button>`:(isIOS?`<p class="small">${t('iosInstall')}</p>`:'')}
   <div class="seg" style="margin-top:6px"><button data-act="setLang" data-v="es" aria-pressed="${lang==='es'}">Español</button><button data-act="setLang" data-v="en" aria-pressed="${lang==='en'}">English</button></div>
   </div>
@@ -586,7 +587,7 @@ function vMore(){
   ${sec(t('secItems'),it('recurOpen',rt('Facturas recurrentes','Recurring invoices'))+it('savedItems',t('savedItems'))+it('expensesOpen',t('expenses'),expMonth?t('thisMonth')+': '+money(expMonth):''))}
   ${sec(t('secInsights'),it('reports',t('reports')))}
   ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
-  ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about')))}
+  ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about'))+it('legalOpen',rt('Términos y privacidad','Terms & privacy'),rt('Reportar abuso','Report abuse')))}
   </div>
   <div class="group"><div class="gl">${t('language')}</div><div class="seg"><button data-act="setLang" data-v="es" aria-pressed="${lang==='es'}">Español</button><button data-act="setLang" data-v="en" aria-pressed="${lang==='en'}">English</button></div></div>
   ${installEvt?`<button class="btn outline" data-act="install">${t('install')}</button>`:''}
@@ -1713,7 +1714,14 @@ function sealLink(d,full){const s=d.seal;let u=new URL('sello.html',location.hre
    (from, to, total, items); the verify page re-checks it against the fingerprint on the chain */
 const sealDocUp={};
 async function ensureSealDoc(d){if(!d||!sealOk(d)||d.seal.dt||!menuCloudOK())return;if(sealDocUp[d.id])return sealDocUp[d.id];
-  sealDocUp[d.id]=(async()=>{try{const tok=newTok(),sec=newTok(),ek=E2E.newKey();await menuRpc('sign_offer',{p_tok:tok,p_secret:sec,p_doc:await E2E.encText(ek,JSON.stringify({v:1,c:d.seal.c}))});const real=S.docs[d.id]||d;if(real.seal&&real.seal.h===d.seal.h){real.seal.dt=tok;real.seal.dk=ek;persist()}}catch(e){}finally{delete sealDocUp[d.id]}})();
+  sealDocUp[d.id]=(async()=>{try{const tok=newTok(),sec=newTok(),ek=E2E.newKey(),hist=(d.sealHist||[]).filter(x=>x&&x.txid&&x.c);
+    const pv=(x)=>({n:x.net,t:x.txid,h:x.h,at:x.at,c:x.c,d:x.dt||undefined,dk:x.dk||undefined});
+    await menuRpc('sign_offer',{p_tok:tok,p_secret:sec,p_doc:await E2E.encText(ek,JSON.stringify({v:1,c:d.seal.c,prev:hist.map(pv)}))});
+    /* old links and old PDFs: point each earlier version to this newest one, so anyone holding an old copy sees what changed */
+    const next={n:d.seal.net,t:d.seal.txid,h:d.seal.h,at:d.seal.at,c:d.seal.c,d:tok,dk:ek};
+    for(let i=0;i<hist.length;i++){const x=hist[i];if(!(x.dt&&x.ds&&E2E.isKey(x.dk)))continue;
+      try{await menuRpc('sign_offer',{p_tok:x.dt,p_secret:x.ds,p_doc:await E2E.encText(x.dk,JSON.stringify({v:1,c:x.c,prev:hist.slice(0,i).map(pv),next}))})}catch(e){}}
+    const real=S.docs[d.id]||d;if(real.seal&&real.seal.h===d.seal.h){real.seal.dt=tok;real.seal.dk=ek;real.seal.ds=sec;persist()}}catch(e){}finally{delete sealDocUp[d.id]}})();
   return sealDocUp[d.id]}
 let sealOff=false,sealBusy={};
 async function sealDoc(d,quiet){
@@ -1728,7 +1736,9 @@ async function sealDoc(d,quiet){
     const j=await r.json().catch(()=>({}));
     if(!r.ok||!/^[0-9a-f]{64}$/.test(j.txid||'')){const er=new Error(j.error||('http '+r.status));er.info=j;throw er}
     const seal={h:hh,c,txid:j.txid,net:j.net==='main'?'main':'test',at:Date.now(),...(j.existing?{}:ref)};setTimeout(()=>ensureSealDoc(S.docs[d.id]),500);
-    const real=S.docs[d.id]||d;real.seal=seal;if(real!==d)d.seal=seal;commit();
+    const real=S.docs[d.id]||d;
+    if(real.seal&&real.seal.txid&&real.seal.h!==hh){real.sealHist=(real.sealHist||[]).concat([{h:real.seal.h,c:real.seal.c,txid:real.seal.txid,net:real.seal.net,at:real.seal.at,dt:real.seal.dt,dk:real.seal.dk,ds:real.seal.ds}]).slice(-10);if(real!==d)d.sealHist=real.sealHist}   /* edited after sealing: keep the old version's proof */
+    real.seal=seal;if(real!==d)d.seal=seal;commit();
     if(!quiet)toast(rt('Factura sellada en Bitcoin SV','Invoice sealed on Bitcoin SV'));return seal;
   }catch(e){if(quiet)sealOff=true;else sealErrPop(e);return null}
   finally{delete sealBusy[d.id]}
@@ -2297,6 +2307,9 @@ const A={
   saveSettings:()=>{prices={ts:0,data:null,failed:false};document.querySelectorAll('[data-s]').forEach(el=>{S.profile[el.dataset.s]=['nextInvoice','nextEstimate','defDue'].includes(el.dataset.s)?(+el.value||0):el.value});const ma=document.querySelector('[data-mailapp]');if(ma)S.profile.mailApp=ma.value;const fo=[...document.querySelectorAll('[data-fab]')].filter(c=>c.checked).map(c=>c.dataset.fab);if(fo.length)S.profile.fabOptions=fo;closeSheet();commit();toast(t('saved'))},
   importExport:()=>showSheet(ieSheet()),
   aboutOpen:()=>showSheet(aboutSheet()),
+legalOpen:()=>{window.open('legal.html?l='+lang,'_blank','noopener')},
+backupNagLater:()=>{closeMore&&closeMore()},
+backupNagGo:()=>{closeMore&&closeMore();A.accountOpen&&A.accountOpen()},
   pickFile:e=>{fileMode=e.dataset.v;$('#fileIn').value='';$('#fileIn').click()},
   exportCsv:()=>{const head=['Invoice Number','Client','Job','Job Site','Date','Due Date','Total','Paid','Balance','Status'];const rows=invoicesAll().sort(byNumDesc).map(d=>{const c=calc(d),j=jobOf(d);return [d.number,clientName(d.clientId),j?j.name:'',j?j.address:'',d.date,c.due,c.total.toFixed(2),c.paid.toFixed(2),c.balance.toFixed(2),status(d)]});downloadBlob('invoices-'+todayISO()+'.csv',new Blob([[head,...rows].map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'}))},
   exportJson:()=>exportJSON()
@@ -2379,6 +2392,12 @@ const madeRecur=runRecurring();
 showWelcome=!S.profile.started;
 render();
 showLock();
+/* gentle backup reminder: after a week of use with no backup, once a week, so nobody loses everything with a lost phone */
+setTimeout(()=>{try{if(!S.profile.firstUse){S.profile.firstUse=Date.now();persist();return}
+  const week=7*864e5;if(!window.cloudEnabled||!window.cloudEnabled()||!window.cloudHasAccount||window.cloudHasAccount())return;
+  if(!Object.keys(S.docs||{}).length||Date.now()-S.profile.firstUse<week||Date.now()-(S.profile.backupNagAt||0)<week||showWelcome)return;
+  S.profile.backupNagAt=Date.now();persist();
+  popCard(`<div style="padding:16px 18px"><b>🛟 ${rt('Protege tus facturas','Protect your invoices')}</b><p class="small">${rt('Llevas una semana usando la app y tus datos solo están en este teléfono. Si lo pierdes, se pierden. Crea un respaldo gratis y cifrado en 1 minuto.','You have used the app for a week and your data is only on this phone. If you lose it, it is gone. Make a free, encrypted backup in 1 minute.')}</p><div class="btns" style="margin:0"><button class="btn" data-act="backupNagLater">${rt('Luego','Later')}</button><button class="btn primary" data-act="backupNagGo">${rt('Respaldar','Back up')}</button></div></div>`)}catch(e){}},2500);
 /* app-icon shortcuts: ./?go=newInvoice etc. */
 try{const go=new URLSearchParams(location.search).get('go');if(go&&['newInvoice','newEstimate','storeOpen','reports'].includes(go)&&!showWelcome&&A[go]){history.replaceState(null,'',location.pathname);setTimeout(()=>A[go](),150)}}catch(e){}
 if(madeRecur)setTimeout(()=>toast(rt(`${madeRecur} factura(s) recurrente(s) lista(s) para enviar`,`${madeRecur} recurring invoice(s) ready to send`)),600);

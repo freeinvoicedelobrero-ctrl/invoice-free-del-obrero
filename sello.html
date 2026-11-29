@@ -87,6 +87,38 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
   function normAmt(x){return (Math.round((+String(x||'').replace(/[^0-9.]/g,'')||0)*100)/100).toFixed(2)}
   function tagOf(r,i,a){return sha(JSON.stringify(['obrero-ref-1',normRef(r),normNum(i),normAmt(a)]))}
   function money(a,c){try{return new Intl.NumberFormat(es?'es-MX':'en-US',{style:'currency',currency:c||'USD'}).format(+a)}catch(e){return '$'+normAmt(a)}}
+  var VER=null;
+  function toB64url(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+  /* what changed between two sealed versions of the same invoice */
+  function diffCanon(a,b){var out=[],cur=b[7]||a[7];
+    var line=function(it){return it[0]+' · '+it[1]+(it[2]?' '+it[2]:'')+' × '+money(it[3],cur)};
+    var key=function(it){return String(it[0]).trim().toLowerCase()};
+    var A={},B={};(a[5]||[]).forEach(function(it){A[key(it)]=it});(b[5]||[]).forEach(function(it){B[key(it)]=it});
+    (b[5]||[]).forEach(function(it){var o=A[key(it)];if(!o)out.push('+ '+line(it));else if(+o[1]!==+it[1]||+o[3]!==+it[3]||String(o[2])!==String(it[2]))out.push('~ '+line(o)+'  →  '+line(it))});
+    (a[5]||[]).forEach(function(it){if(!B[key(it)])out.push('− '+line(it))});
+    if(a[4]!==b[4])out.push((es?'Cliente: ':'Customer: ')+a[4]+' → '+b[4]);
+    if(a[3]!==b[3])out.push((es?'Fecha: ':'Date: ')+a[3]+' → '+b[3]);
+    if(a[6]!==b[6])out.push((es?'Total: ':'Total: ')+money(a[6],cur)+' → '+money(b[6],cur));
+    return out}
+  function verLink(v){var u=location.pathname+'#n='+(v.n==='main'?'main':'test')+'&t='+v.t+'&h='+v.h;if(v.d)u+='&d='+v.d+(v.dk?'&dk='+v.dk:'');else if(v.c)u+='&c='+toB64url(v.c);return u}
+  function verDate(v){return v.at?new Date(v.at).toLocaleString(es?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'}):''}
+  function versionCards(canon){if(!VER||!canon)return;
+    var hexOk=function(x){return x&&/^[0-9a-f]{64}$/.test(x.t||'')&&/^[0-9a-f]{64}$/.test(x.h||'')};
+    if(VER.next&&hexOk(VER.next)){var nx=VER.next,c=el('div','card warn');
+      c.appendChild(el('p','big','⚠ '+(es?'Hay una versión más nueva de esta factura':'A newer version of this invoice exists')));
+      c.appendChild(el('p','small',(es?'Sellada el ':'Sealed on ')+verDate(nx)+'. '+(es?'Esta versión fue real en su fecha, pero ya fue reemplazada.':'This version was real on its date, but it was replaced.')));
+      var nc=null;try{nc=JSON.parse(nx.c)}catch(e){}
+      if(nc){var ch=diffCanon(canon,nc);if(ch.length){c.appendChild(el('p','small',es?'Cambios:':'Changes:'));var ul=el('ul');ch.forEach(function(x){ul.appendChild(el('li',null,x))});c.appendChild(ul)}}
+      var a=el('a','btn',es?'Ver y verificar la versión nueva ↗':'See and verify the newer version ↗');a.href=verLink(nx);a.onclick=function(){location.href=verLink(nx);location.reload();return false};c.appendChild(a);app.appendChild(c)}
+    var pv=(VER.prev||[]).filter(hexOk);
+    if(pv.length){var c2=el('div','card');c2.appendChild(el('p','big',es?'Versiones anteriores':'Earlier versions'));
+      c2.appendChild(el('p','small',es?'Esta factura se corrigió después de sellarse. Cada versión quedó sellada con su fecha:':'This invoice was corrected after it was sealed. Every version stays sealed with its date:'));
+      pv.slice().reverse().forEach(function(v,i){var pc=null;try{pc=JSON.parse(v.c)}catch(e){}var nextC=i===0?canon:(function(){try{return JSON.parse(pv[pv.length-i].c)}catch(e){return null}})();
+        var box=el('div');box.style.cssText='border-top:1px solid #2a2e35;padding-top:8px;margin-top:8px';
+        box.appendChild(el('p',null,'v'+(pv.length-i)+' · '+verDate(v)+(pc?' · '+money(pc[6],pc[7]):'')));
+        if(pc&&nextC){var ch=diffCanon(pc,nextC);if(ch.length){var ul=el('ul');ch.forEach(function(x){ul.appendChild(el('li','small',x))});box.appendChild(ul)}}
+        var a=el('a','link',(es?'Verificar esta versión ↗':'Verify this version ↗'));a.href=verLink(v);a.onclick=function(){location.href=verLink(v);location.reload();return false};box.appendChild(a);c2.appendChild(box)});
+      app.appendChild(c2)}}
   function fromB64url(s){s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return decodeURIComponent(escape(atob(s)))}
   function api(net){return 'https://api.whatsonchain.com/v1/bsv/'+net+'/'}
   function explorer(net,tx){return (net==='main'?'https://whatsonchain.com/tx/':'https://test.whatsonchain.com/tx/')+tx}
@@ -143,6 +175,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
       if(o.cls==='ok'||o.cls==='wait')c.appendChild(el('p','small',T.compare));
       app.appendChild(c);
     }
+    if(o.cls==='ok'||o.cls==='wait')versionCards(o.canon);
     if(o.tx){
       var t=el('div','card');var dt2=el('details');dt2.appendChild(el('summary',null,T.tech));
       if(o.h)dt2.appendChild(kv(T.hash,o.h,1));dt2.appendChild(kv(T.tx,o.tx,1));dt2.appendChild(kv(T.net,o.net==='main'?T.main:T.test));
@@ -163,6 +196,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
 
   /* Mode 1: opened from the QR / link on the invoice */
   function linkMode(){
+    VER=null;
     var status=el('div','card',T.checking);app.appendChild(status);
     var ref=q.get('r')&&q.get('i')&&q.get('a')?{r:normRef(q.get('r')),i:normNum(q.get('i')),a:normAmt(q.get('a'))}:null;
     var canon=null,cs=q.get('c');
@@ -170,7 +204,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     if(cs)p=p.then(function(){var s=fromB64url(cs);return sha(s).then(function(x){if(x!==h)throw 'canon';canon=JSON.parse(s)})});
     var dt=(q.get('d')||'').toLowerCase();
     if(!cs&&/^[0-9a-f]{32}$/.test(dt)&&CFG.supabaseUrl)p=p.then(function(){return fetch(CFG.supabaseUrl+'/rest/v1/rpc/sign_doc',{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify({p_tok:dt})}).then(function(r){return r.ok?r.json():[]}).then(function(rows){var dk=q.get('dk')||'';return E2E.decText(E2E.isKey(dk)?dk:'',rows&&rows[0]&&rows[0].doc||'null').catch(function(){return 'null'})}).then(function(txt){var o=null;try{o=JSON.parse(txt)}catch(e){}
-      if(!o||typeof o.c!=='string')return;return sha(o.c).then(function(x){if(x!==h)throw 'canon';canon=JSON.parse(o.c)})}).catch(function(e){if(e==='canon')throw e})});
+      if(!o||typeof o.c!=='string')return;return sha(o.c).then(function(x){if(x!==h)throw 'canon';canon=JSON.parse(o.c);VER={prev:Array.isArray(o.prev)?o.prev:[],next:o.next&&typeof o.next==='object'?o.next:null}})}).catch(function(e){if(e==='canon')throw e})});
     var mark='066f627265726f20'+h,tg='';
     p.then(function(){return ref?tagOf(ref.r,ref.i,ref.a).then(function(x){tg=x}):null})
      .then(function(){return checkTx(net,tx,tg?[mark+'20'+tg]:[mark])})
@@ -216,6 +250,12 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     };
   }
 })();
+</script>
+<p id="legalFoot" style="text-align:center;font-size:12px;color:#7d8590;margin:18px 0 26px;font-family:system-ui,sans-serif"></p>
+<script>
+/* terms, privacy and a way to report a scam, on every public page */
+setTimeout(function(){var es=document.documentElement.lang==='es',f=document.getElementById('legalFoot');if(!f)return;var u='legal.html?l='+(es?'es':'en');
+  f.innerHTML='<a href="'+u+'#terms" target="_blank" rel="noopener" style="color:inherit">'+(es?'Términos':'Terms')+'</a> · <a href="'+u+'#privacy" target="_blank" rel="noopener" style="color:inherit">'+(es?'Privacidad':'Privacy')+'</a> · <a href="'+u+'#report" target="_blank" rel="noopener" style="color:inherit">'+(es?'⚑ Reportar abuso':'⚑ Report abuse')+'</a>'},600);
 </script>
 </body>
 </html>
