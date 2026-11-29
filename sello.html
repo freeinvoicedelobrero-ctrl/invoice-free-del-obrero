@@ -48,10 +48,10 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
 (function(){
   var es=(navigator.language||'es').toLowerCase().indexOf('es')===0;
   var T=es?{
-    title:'Verificar factura',lead:'Comprueba que una factura es la misma que se selló en la cadena BSV. Sirve para quien la manda y para quien la recibe.',
-    memo:'Referencia (Memo)',num:'# de factura',total:'Total de la factura',check:'Verificar',checking:'Revisando la cadena BSV…',
-    ok:'Factura verificada',okSub:'Estos datos están grabados en la cadena BSV. Nadie puede cambiarlos ni borrarlos.',
-    wait:'Sellada · confirmando',waitSub:'Ya está en la red BSV. Queda en un bloque en unos 10 minutos.',
+    title:'Verificar factura',lead:'Comprueba que una factura es la misma que se selló en la cadena Bitcoin SV. Sirve para quien la manda y para quien la recibe.',
+    memo:'Referencia (Memo)',num:'# de factura',total:'Total de la factura',check:'Verificar',checking:'Revisando la cadena Bitcoin SV…',
+    ok:'Factura verificada',okSub:'Estos datos están grabados en la cadena Bitcoin SV. Nadie puede cambiarlos ni borrarlos.',
+    wait:'Sellada · confirmando',waitSub:'Ya está en la red Bitcoin SV. Queda en un bloque en unos 10 minutos.',
     sealedOn:'Sellada el',block:'En el bloque',inv:'Factura',from:'De',to:'Para',date:'Fecha',memoS:'Referencia',
     compare:'Compara estos datos con tu copia. Si el total o el # no coinciden, tu copia fue cambiada.',
     none:'No encontré un sello con estos datos',noneSub:'Revisa que escribiste bien la Referencia, el # y el total (con centavos). Si están bien, esta factura no se selló o fue cambiada después.',
@@ -59,12 +59,12 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     old:'Sello antiguo',oldSub:'Este sello solo guarda la huella. Para comprobar tu copia pide al emisor el enlace completo.',
     err:'No pude consultar la cadena desde aquí.',errSub:'Revisa tu conexión e inténtalo otra vez, o ábrela en el explorador.',
     lines:'Ver renglones sellados',tech:'Datos técnicos',hash:'Huella (SHA-256)',tx:'Transacción',net:'Red',test:'Prueba (testnet)',main:'Principal',
-    open:'Ver en el explorador',other:'Verificar otra factura',fill:'Llena los tres datos.',foot:'Invoice Free del Obrero · Sello en BSV'
+    open:'Ver en el explorador',other:'Verificar otra factura',fill:'Llena los tres datos.',foot:'Invoice Free del Obrero · Sello en Bitcoin SV'
   }:{
-    title:'Verify invoice',lead:'Check that an invoice is the same one that was sealed on the BSV blockchain. Works for the sender and the receiver.',
-    memo:'Memo (reference)',num:'Invoice #',total:'Invoice total',check:'Verify',checking:'Checking the BSV blockchain…',
-    ok:'Invoice verified',okSub:'These details are written on the BSV blockchain. Nobody can change or delete them.',
-    wait:'Sealed · confirming',waitSub:'It is already on the BSV network. It lands in a block in about 10 minutes.',
+    title:'Verify invoice',lead:'Check that an invoice is the same one that was sealed on the Bitcoin SV blockchain. Works for the sender and the receiver.',
+    memo:'Memo (reference)',num:'Invoice #',total:'Invoice total',check:'Verify',checking:'Checking the Bitcoin SV blockchain…',
+    ok:'Invoice verified',okSub:'These details are written on the Bitcoin SV blockchain. Nobody can change or delete them.',
+    wait:'Sealed · confirming',waitSub:'It is already on the Bitcoin SV network. It lands in a block in about 10 minutes.',
     sealedOn:'Sealed on',block:'In block',inv:'Invoice',from:'From',to:'To',date:'Date',memoS:'Memo',
     compare:'Compare these details with your copy. If the total or the # don\'t match, your copy was changed.',
     none:'No seal found with these details',noneSub:'Check the Memo, invoice # and total (with cents). If they are right, this invoice was not sealed or was changed after.',
@@ -72,7 +72,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     old:'Older seal',oldSub:'This seal only keeps the fingerprint. To check your copy, ask the sender for the full link.',
     err:'Could not check the blockchain from here.',errSub:'Check your connection and try again, or open it in the explorer.',
     lines:'See sealed line items',tech:'Technical details',hash:'Fingerprint (SHA-256)',tx:'Transaction',net:'Network',test:'Test (testnet)',main:'Main',
-    open:'View in explorer',other:'Verify another invoice',fill:'Fill in all three.',foot:'Invoice Free del Obrero · BSV seal'
+    open:'View in explorer',other:'Verify another invoice',fill:'Fill in all three.',foot:'Invoice Free del Obrero · Bitcoin SV seal'
   };
   document.documentElement.lang=es?'es':'en';document.title=T.title;
   var CFG=window.OBRERO_CONFIG||{};
@@ -94,8 +94,8 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
   function fmtDate(sec){return new Date(sec*1000).toLocaleString(es?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'})}
 
   var q0=new URLSearchParams(location.hash.slice(1)),kind=q0.get('k');
-  if(kind==='photo'){T.title=es?'Verificar fotos':'Verify photos';T.ok=T.wait=es?'Fotos selladas':'Photos sealed';T.okSub=es?'La huella de estas fotos está grabada en la cadena de BSV. Prueba que existían así, sin cambios, en esa fecha.':'The fingerprint of these photos is written on the BSV blockchain. It proves they existed like this, unchanged, at that time.'}
-  if(kind==='sig'){T.title=es?'Verificar firma':'Verify signature';T.ok=T.wait=es?'Firma sellada':'Signature sealed';T.okSub=es?'La huella de esta firma está grabada en la cadena de BSV. Prueba que el cliente firmó este documento en esa fecha, y nadie puede cambiarla ni borrarla.':'This signature fingerprint is written on the BSV blockchain. It proves the customer signed this document at that time, and nobody can change or delete it.';T.badSub=es?'La transacción existe, pero no contiene esta huella. La firma o el documento pudieron haber sido modificados.':'The transaction exists but does not contain this fingerprint. The signature or document may have been changed.'}
+  if(kind==='photo'){T.title=es?'Verificar fotos':'Verify photos';T.ok=T.wait=es?'Fotos selladas':'Photos sealed';T.okSub=es?'La huella de estas fotos está grabada en la cadena de Bitcoin SV. Prueba que existían así, sin cambios, en esa fecha.':'The fingerprint of these photos is written on the Bitcoin SV blockchain. It proves they existed like this, unchanged, at that time.'}
+  if(kind==='sig'){T.title=es?'Verificar firma':'Verify signature';T.ok=T.wait=es?'Firma sellada':'Signature sealed';T.okSub=es?'La huella de esta firma está grabada en la cadena de Bitcoin SV. Prueba que el cliente firmó este documento en esa fecha, y nadie puede cambiarla ni borrarla.':'This signature fingerprint is written on the Bitcoin SV blockchain. It proves the customer signed this document at that time, and nobody can change or delete it.';T.badSub=es?'La transacción existe, pero no contiene esta huella. La firma o el documento pudieron haber sido modificados.':'The transaction exists but does not contain this fingerprint. The signature or document may have been changed.'}
   document.title=T.title;
   app.appendChild(el('h1',null,T.title));
   var q=new URLSearchParams(location.hash.slice(1));
@@ -108,14 +108,14 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
   function emblem(o){
     if(o.cls!=='ok'&&o.cls!=='wait'&&o.cls!=='bad')return;
     var col=o.cls==='ok'?'#3ddc97':o.cls==='wait'?'#E0A83A':'#ff6b6b';
-    var ring=o.cls==='bad'?(es?'NO COINCIDE · NO COINCIDE · ':'DOES NOT MATCH · DOES NOT MATCH · '):(es?'SELLADO EN BSV · INVOICE FREE DEL OBRERO · ':'SEALED ON BSV · INVOICE FREE DEL OBRERO · ');
+    var ring=o.cls==='bad'?(es?'NO COINCIDE · NO COINCIDE · ':'DOES NOT MATCH · DOES NOT MATCH · '):(es?'SELLADO EN BITCOIN SV · INVOICE FREE DEL OBRERO · ':'SEALED ON BITCOIN SV · INVOICE FREE DEL OBRERO · ');
     var who=(o.canon&&o.canon[1])||'';if(who.length>26)who=who.slice(0,25)+'…';
     var mid=o.cls==='ok'?(es?'VERIFICADO':'VERIFIED'):o.cls==='wait'?(es?'CONFIRMANDO':'CONFIRMING'):(es?'NO VÁLIDO':'NOT VALID');
     var day=o.when?String(o.when).replace(/,?\s*\d{1,2}:\d{2}.*$/,'').slice(0,18):(es?'pendiente':'pending');
     var w=el('div','emb');w.setAttribute('role','img');w.setAttribute('aria-label',mid+(who?' · '+who:''));
     w.innerHTML='<svg viewBox="0 0 200 200"><defs><path id="rp" d="M100,100 m-78,0 a78,78 0 1,1 156,0 a78,78 0 1,1 -156,0"/></defs>'+
       '<circle cx="100" cy="100" r="96" fill="none" stroke="'+col+'" stroke-width="4"/><circle cx="100" cy="100" r="64" fill="none" stroke="'+col+'" stroke-width="1.5"/>'+
-      '<text fill="'+col+'" font-size="12.5" font-weight="700" letter-spacing="2" font-family="system-ui,sans-serif"><textPath href="#rp" textLength="478" lengthAdjust="spacing">'+esc(ring)+'</textPath></text>'+
+      '<text fill="'+col+'" font-size="11.5" font-weight="700" letter-spacing="1.2" font-family="system-ui,sans-serif"><textPath href="#rp" textLength="478" lengthAdjust="spacing">'+esc(ring).replace('BITCOIN SV','BITCOIN<tspan font-size="7.5" dy="-4">SV</tspan><tspan dy="4"> </tspan>')+'</textPath></text>'+
       '<text x="100" y="'+(who?84:94)+'" text-anchor="middle" fill="'+col+'" font-size="30" font-weight="800" font-family="system-ui,sans-serif">'+(o.cls==='bad'?'✗':'✓')+'</text>'+
       '<text x="100" y="'+(who?106:118)+'" text-anchor="middle" fill="'+col+'" font-size="15" font-weight="800" letter-spacing="1" font-family="system-ui,sans-serif">'+esc(mid)+'</text>'+
       (who?'<text x="100" y="122" text-anchor="middle" fill="#fff" font-size="9" font-weight="600" font-family="system-ui,sans-serif" textLength="'+Math.min(112,who.length*5.4)+'" lengthAdjust="spacingAndGlyphs">'+esc(who)+'</text>':'')+

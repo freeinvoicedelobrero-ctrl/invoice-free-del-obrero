@@ -62,7 +62,7 @@ h1{font-size:24px;margin:4px 0 2px}
       var sha=function(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})};
       Promise.all(rows.map(function(r){return sha(r.data)})).then(function(hs){return sha(JSON.stringify(['obrero-photos-1',hs]))}).then(function(h){
         box.textContent='';var ok=h===sl.h;box.style.borderColor=ok?'#2E7D5B':'#E0A83A';
-        box.appendChild(el('b',null,ok?(es?'✓ Fotos selladas en BSV':'✓ Photos sealed on BSV'):(es?'⚠ Las fotos no coinciden con el sello':'⚠ The photos do not match the seal')));
+        box.appendChild(el('b',null,ok?(es?'✓ Fotos selladas en Bitcoin SV':'✓ Photos sealed on Bitcoin SV'):(es?'⚠ Las fotos no coinciden con el sello':'⚠ The photos do not match the seal')));
         box.appendChild(el('p',null,ok?(es?'Su huella quedó grabada en la cadena de BSV: prueba que estas fotos existían así, sin cambios, en esa fecha.':'Their fingerprint is written on the BSV blockchain: proof that these photos existed like this, unchanged, on that date.'):(es?'Alguna foto cambió después de sellarse.':'A photo changed after it was sealed.')));
         var a=el('a',null,es?'Verificar en la cadena ↗':'Verify on chain ↗');a.href=new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#n='+(sl.net==='main'?'main':'test')+'&t='+sl.txid+'&h='+sl.h+'&k=photo';a.target='_blank';a.rel='noopener';a.style.color='#7f96ff';box.appendChild(a)})}
     app.appendChild(el('p','foot','Invoice Free del Obrero'));
