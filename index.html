@@ -1679,13 +1679,13 @@ function payLink(d){if(!d||d.kind==='estimate')return '';const o=payData(d);if(!
   /* short link when the cloud copy is up to date (WhatsApp and texts can cut long links); otherwise the long link still works */
   if(d.payTok&&d.payKey===JSON.stringify(o))return base+'#t='+d.payTok;return base+'#'+b64url(JSON.stringify(o))}
 const payUp={};
-async function ensurePayShort(d){if(!d||d.kind==='estimate'||!menuCloudOK())return;const o=payData(d);if(!o.m.length||+o.b<=0)return;const key=JSON.stringify(o);if(d.payTok&&d.payKey===key)return;
+async function ensurePayShort(d){if(!d||d.kind==='estimate'||!menuCloudOK())return;const o=payData(d);if(!o.m.length||+o.b<=0)return;const key=JSON.stringify(o);if(d.payTok&&d.payKey===key&&d.paySid&&d.paySid===S.profile.sellerId)return; /* links made before the seller check get re-saved once with it */
   if(payUp[d.id])return payUp[d.id];
   payUp[d.id]=(async()=>{try{if(!d.payTok){d.payTok=newTok();d.paySecret=newTok()}
     /* seller account: proves to the customer that this link comes from the same seller as always (anti-scam) */
     if(!/^[0-9a-f]{32}$/.test(S.profile.sellerId||'')){S.profile.sellerId=newTok();S.profile.sellerSecret=newTok();persist()}
-    try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret})}
-    catch(e){if(/Too many|busy|full/i.test(e.message||''))throw e;await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payKey=key;persist()}catch(e){}finally{delete payUp[d.id]}})();
+    let sid='';try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret});sid=S.profile.sellerId}
+    catch(e){await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payKey=key;real.paySid=sid||'';persist()}catch(e){}finally{delete payUp[d.id]}})();
   return payUp[d.id]}
 async function sharePayLink(d){await ensurePayShort(d);const l=payLink(d);if(!l){toast(rt('Agrega un método de pago en Mi cartera','Add a payment method in My wallet'));return}
   const txt=rt('Paga la factura #','Pay invoice #')+d.number+' · '+money(calc(d).balance);
