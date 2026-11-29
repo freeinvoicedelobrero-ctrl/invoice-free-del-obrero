@@ -82,7 +82,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
   function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ('0'+b.toString(16)).slice(-2)}).join('')}
   function sha(s){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)).then(hex)}
   function normRef(x){return String(x||'').toUpperCase().replace(/[^0-9A-Z-]/g,'')}
-  function normNum(x){return String(x||'').trim().toUpperCase()}
+  function normNum(x){return String(x||'').trim().replace(/^#\s*/,'').toUpperCase()}
   function normAmt(x){return (Math.round((+String(x||'').replace(/[^0-9.]/g,'')||0)*100)/100).toFixed(2)}
   function tagOf(r,i,a){return sha(JSON.stringify(['obrero-ref-1',normRef(r),normNum(i),normAmt(a)]))}
   function money(a,c){try{return new Intl.NumberFormat(es?'es-MX':'en-US',{style:'currency',currency:c||'USD'}).format(+a)}catch(e){return '$'+normAmt(a)}}
@@ -187,7 +187,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     app.appendChild(el('p','lead',T.lead));
     var f=el('form','card');
     function field(lbl,id,ph,mode){f.appendChild(el('label',null,lbl));var i=el('input');i.id=id;i.placeholder=ph;i.autocomplete='off';if(mode)i.inputMode=mode;f.appendChild(i);return i}
-    var iRef=field(T.memo,'r','F1234-ABCD'),iNum=field(T.num,'i','1234'),iAmt=field(T.total,'a','1250.00','decimal');
+    var iRef=field(T.memo,'r','K7QM-X2RV'),iNum=field(T.num,'i','1234'),iAmt=field(T.total,'a','1250.00','decimal');
     iRef.value=q.get('r')||'';iNum.value=q.get('i')||'';iAmt.value=q.get('a')||'';
     var msg=el('p','small');f.appendChild(msg);
     var b=el('button',null,T.check);b.type='submit';f.appendChild(b);

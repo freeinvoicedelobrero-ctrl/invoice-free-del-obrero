@@ -1697,7 +1697,7 @@ async function sha256hex(s){const b=await crypto.subtle.digest('SHA-256',new Tex
 function sealOk(d){return !!(d&&d.seal&&d.seal.txid&&d.seal.c===invoiceCanon(d))}
 /* Lookup tag: SHA-256 of memo + invoice # + total. Whoever holds the invoice can rebuild it from the paper and check it on the chain. */
 const normRef=x=>String(x||'').toUpperCase().replace(/[^0-9A-Z-]/g,'');
-const normNum=x=>String(x||'').trim().toUpperCase();
+const normNum=x=>String(x||'').trim().replace(/^#\s*/,'').toUpperCase();
 const normAmt=x=>(Math.round((+String(x||'').replace(/[^0-9.]/g,'')||0)*100)/100).toFixed(2);
 function sealTagOf(r,i,a){return sha256hex(JSON.stringify(['obrero-ref-1',normRef(r),normNum(i),normAmt(a)]))}
 function sealLink(d,full){const s=d.seal;let u=new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#n='+s.net+'&t='+s.txid+'&h='+s.h;
