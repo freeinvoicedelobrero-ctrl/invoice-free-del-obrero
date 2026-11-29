@@ -278,6 +278,7 @@ button.card:active{transform:perspective(600px) rotateX(6deg) rotateY(-4deg) tra
 <script src="lib-autotable.js"></script>
 <script src="lib-qrcode.js"></script>
 <script src="lib-btc.js"></script>
+<script src="lib-e2e.js"></script>
 <script src="lib-supabase.js"></script>
 <script src="config.js"></script>
 <script>
@@ -834,18 +835,21 @@ function sealErrPop(e){const j=(e&&e.info)||{};const msg=String(e&&e.message||''
 function blobToJpegURL(blob,max){return new Promise((res,rej)=>{const img=new Image();const u=URL.createObjectURL(blob);img.onload=()=>{const sc=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.78))};img.onerror=e=>{URL.revokeObjectURL(u);rej(e)};img.src=u})}
 function photosKey(d){return (d.photos||[]).slice(0,9).map(p=>p.id+':'+(p.caption||'')).join('|')}
 function photosShared(d){return !!(d&&d.photoTok&&d.photoKey&&d.photoKey===photosKey(d)&&(d.photos||[]).length)}
-function photosLink(d){return new URL('fotos.html',location.href).href.split(/[?#]/)[0]+'#t='+d.photoTok+'&l='+docLang(d)}
+function photosLink(d){return new URL('fotos.html',location.href).href.split(/[?#]/)[0]+'#t='+d.photoTok+'&l='+docLang(d)+(d.photoEK?'&k='+d.photoEK:'')}
 async function uploadPhotos(d){
   const ph=(d.photos||[]).slice(0,9);if(!ph.length)throw new Error('none');
   const blobs=[];for(const p of ph){const b=await idb.get(p.id).catch(()=>null);if(!b)throw new Error('missing');blobs.push(b)}
-  if(!d.photoTok){d.photoTok=newTok();d.photoSecret=newTok();commit()}
+  if(!d.photoTok){d.photoTok=newTok();d.photoSecret=newTok();d.photoEK=E2E.newKey();commit()} /* new photo links are encrypted; the key lives only in the link */
+  const ek=E2E.isKey(d.photoEK)?d.photoEK:'';
   const hs=[];
   for(let i=0;i<blobs.length;i++){toast(rt('Subiendo fotos… ','Uploading photos… ')+(i+1)+'/'+blobs.length);const du=await blobToJpegURL(blobs[i],1280);hs.push(await sha256hex(du));
-    await menuRpc('photos_put',{p_tok:d.photoTok,p_secret:d.photoSecret,p_idx:i,p_data:du,p_caption:ph[i].caption||''})}
+    const cap=String(ph[i].caption||'').slice(0,100);
+    await menuRpc('photos_put',{p_tok:d.photoTok,p_secret:d.photoSecret,p_idx:i,p_data:ek?await E2E.encPhoto(ek,du):du,p_caption:ek&&cap?await E2E.encText(ek,cap):cap})}
   /* seal the fingerprint of the photos on BSV: proof they existed, unchanged, at this date. The photos themselves stay private. */
   let seal=null;try{const h=await sha256hex(JSON.stringify(['obrero-photos-1',hs]));const r=await fetch(MCFG.supabaseUrl+'/functions/v1/seal',{method:'POST',headers:{'Content-Type':'application/json',apikey:MCFG.supabaseAnonKey},body:JSON.stringify({hash:h,kind:'photo'})});const j=await r.json().catch(()=>({}));if(r.ok&&/^[0-9a-f]{64}$/.test(j.txid||''))seal={h,txid:j.txid,net:j.net==='main'?'main':'test',at:Date.now()}}catch(e){}
   d.photoSeal=seal;
-  await menuRpc('photos_done',{p_tok:d.photoTok,p_secret:d.photoSecret,p_count:blobs.length,p_meta:JSON.stringify({s:(S.profile.company||'').slice(0,80),n:String(d.number),k:d.kind,l:docLang(d),seal})});
+  const meta=JSON.stringify({s:(S.profile.company||'').slice(0,80),n:String(d.number),k:d.kind,l:docLang(d),seal});
+  await menuRpc('photos_done',{p_tok:d.photoTok,p_secret:d.photoSecret,p_count:blobs.length,p_meta:ek?await E2E.encText(ek,meta):meta});
   d.photoKey=photosKey(d);d.photoIds=ph.map(p=>p.id).join(',');commit()}
 async function sharePhotos(d){if(!d)return;if(!menuCloudOK()){toast(rt('Falta conectar la nube','Cloud is not connected'));return}
   if(!photosShared(d)){try{await uploadPhotos(d)}catch(e){toast(String(e.message)==='missing'?rt('Estas fotos están en otro aparato. Compártelas desde el teléfono o computadora donde las agregaste.','These photos are on another device. Share them from the phone or computer where you added them.'):rt('No se pudieron subir las fotos. Revisa tu internet.','Could not upload the photos. Check your internet.'));return}}
@@ -857,7 +861,8 @@ const photoSetCache={};
 async function cloudPhotoURL(id){const d=Object.values(S.docs||{}).find(x=>x.photoTok&&(x.photoIds||'').split(',').includes(id));if(!d||!menuCloudOK())return '';
   const i=d.photoIds.split(',').indexOf(id);photoSetCache[d.photoTok]=photoSetCache[d.photoTok]||menuRpc('photos_get',{p_tok:d.photoTok}).catch(()=>[]);
   const rows=await photoSetCache[d.photoTok];const r=(rows||[]).find(x=>x.idx===i);if(!r)return '';
-  try{const b=await (await fetch(r.data)).blob();await idb.put(id,b);return urlCache[id]=URL.createObjectURL(b)}catch(e){return r.data}}
+  let du;try{du=await E2E.decPhoto(d.photoEK,r.data)}catch(e){return ''}
+  try{const b=await (await fetch(du)).blob();await idb.put(id,b);return urlCache[id]=URL.createObjectURL(b)}catch(e){return du}}
 /* ---------- alerts bell: signatures received, new orders, invoices that just became overdue ---------- */
 function alertsList(){S.meta=S.meta||{};if(!Array.isArray(S.meta.alerts))S.meta.alerts=[];return S.meta.alerts}
 function addAlert(key,icon,text,docId){const a=alertsList();if(a.some(x=>x.key===key))return false;a.unshift({key,icon,text:String(text).slice(0,140),docId:docId||'',at:Date.now(),read:false});a.length=Math.min(a.length,40);persist();paintBell();return true}
@@ -901,14 +906,15 @@ async function sealSig(d,quiet){const sg=d&&d.sig;if(!sg||(sg.seal&&sg.seal.txid
     const real=S.docs[d.id]||d;if(real.sig){real.sig.seal={h,txid:j.txid,net:j.net==='main'?'main':'test',at:Date.now()};commit();if(!quiet)toast(rt('Firma sellada en Bitcoin SV','Signature sealed on Bitcoin SV'))}return real.sig&&real.sig.seal}
   catch(e){if(!quiet)sealErrPop(e);return null}}
 function newTok(){const a=new Uint8Array(16);crypto.getRandomValues(a);return [...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
-async function signLink(d){if(!d.signTok){d.signTok=newTok();commit()}if(!d.signSecret){d.signSecret=newTok();commit()}const c=calc(d),cl=S.clients[d.clientId]||{},p=S.profile;
+async function signLink(d){if(!d.signTok){d.signTok=newTok();d.signEK=E2E.newKey();commit()}if(!d.signSecret){d.signSecret=newTok();commit()}const c=calc(d),cl=S.clients[d.clientId]||{},p=S.profile;
   const o={v:1,t:d.signTok,k:d.kind,n:String(d.number),s:(p.company||'').slice(0,80),sp:(p.phone||'').slice(0,30),c:(cl.name||'').slice(0,80),dt:d.date||'',cur:ccy(),
     it:(d.items||[]).filter(i=>i.desc||+i.rate).slice(0,60).map(i=>[String(i.desc||'').slice(0,140),+i.qty||0,String(i.unit||''),r2(+i.rate||0)]),tot:r2(c.total),
     terms:String(d.contractTerms!==undefined?d.contractTerms:(p.contractTerms||'')).slice(0,6000),acc:docLang(d)==='es'?`Al firmar, el cliente acepta el trabajo, el precio y los términos de este documento y autoriza a ${p.company||'el contratista'} a comenzar.`:`By signing, the customer accepts the work, price and terms of this document and authorizes ${p.company||'the contractor'} to proceed.`,l:docLang(d),h:await docHash(d)};if(pushCh())o.pn=pushCh();
   d.signHash=o.h;commit();
   /* the document waits in the cloud under the token, so the link stays short and WhatsApp does not cut it */
-  await menuRpc('sign_offer',{p_tok:d.signTok,p_secret:d.signSecret,p_doc:JSON.stringify(o)});
-  return new URL('firma.html',location.href).href.split(/[?#]/)[0]+'#t='+d.signTok}
+  const ek=E2E.isKey(d.signEK)?d.signEK:'';
+  await menuRpc('sign_offer',{p_tok:d.signTok,p_secret:d.signSecret,p_doc:ek?await E2E.encText(ek,JSON.stringify(o)):JSON.stringify(o)});
+  return new URL('firma.html',location.href).href.split(/[?#]/)[0]+'#t='+d.signTok+(ek?'&k='+ek:'')}
 async function sendSignLink(d){if(!menuCloudOK()){toast(rt('Falta conectar la nube','Cloud is not connected'));return}
   let l;try{l=await signLink(d)}catch(e){toast(rt('No se pudo crear el link. Revisa tu internet.','Could not create the link. Check your internet.'));return}const txt=rt('Firma aquí ','Sign here ')+(d.kind==='estimate'?rt('el presupuesto EST ','estimate EST '):rt('la factura #','invoice #'))+d.number;
   redrawSheet();
@@ -916,7 +922,7 @@ async function sendSignLink(d){if(!menuCloudOK()){toast(rt('Falta conectar la nu
   try{await navigator.clipboard.writeText(l);toast(rt('Enlace para firmar copiado','Signing link copied'))}catch(e){}}
 const sigPulling={};
 async function pullRemoteSig(d){if(!d||!d.signTok||d.sig||!menuCloudOK()||sigPulling[d.id])return;sigPulling[d.id]=1;
-  try{const rows=await menuRpc('sign_get',{p_tok:d.signTok});const r=rows&&rows[0];if(!r)return;const o=JSON.parse(r.data);
+  try{const rows=await menuRpc('sign_get',{p_tok:d.signTok});const r=rows&&rows[0];if(!r)return;const o=JSON.parse(await E2E.decText(d.signEK,r.data));
     if(!o||!/^data:image\/png;base64,/.test(o.img||'')||!o.name)return;const real=S.docs[d.id];if(!real||real.sig)return;
     if(real.signHash&&o.h!==real.signHash)return;
     real.sig={img:o.img,name:String(o.name).slice(0,80),at:o.at,hash:real.signHash||o.h,ua:String(o.ua||'').slice(0,120),remote:true};
@@ -1668,7 +1674,7 @@ function payData(d){
   const ms=enabledMethods().filter(m=>PRESETS[m.type]?.ach||(payAddress(m,d)||'').trim()).sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)).map(m=>{
     const pr=PRESETS[m.type]||{};const v=pr.ach?achText(m):m.type==='stripe'?(m.address||'').trim().replace(/[?#].*$/,''):(payAddress(m,d)||'').trim();
     const nm=(m.name||'').trim();const row=[m.type,nm&&nm!==pr.label?nm:'',v];if(m.network)row.push(m.network);return row});
-  const o={v:1,s:(S.profile.company||'').trim(),n:String(d.number),mm:payRef(d),b:r2(Math.max(0,c.balance)).toFixed(2),cur:ccy(),m:ms,l:docLang(d)};if(photosShared(d))o.ph=d.photoTok;if(pushCh())o.pn=pushCh();
+  const o={v:1,s:(S.profile.company||'').trim(),n:String(d.number),mm:payRef(d),b:r2(Math.max(0,c.balance)).toFixed(2),cur:ccy(),m:ms,l:docLang(d)};if(photosShared(d)){o.ph=d.photoTok;if(d.photoEK)o.phk=d.photoEK}if(pushCh())o.pn=pushCh();
   const ph=(S.profile.phone||'').replace(/[^\d+]/g,'');if(ph)o.p=ph;
   /* the customer's own contact, to prefill where the receipt goes */
   const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
@@ -1676,15 +1682,16 @@ function payData(d){
 }
 function payLink(d){if(!d||d.kind==='estimate')return '';const o=payData(d);if(!o.m.length||+o.b<=0)return '';const base=new URL('pay.html',location.href).href.split(/[?#]/)[0];
   /* short link when the cloud copy is up to date (WhatsApp and texts can cut long links); otherwise the long link still works */
-  if(d.payTok&&d.payKey===JSON.stringify(o))return base+'#t='+d.payTok;return base+'#'+b64url(JSON.stringify(o))}
+  if(d.payTok&&d.payKey===JSON.stringify(o))return base+'#t='+d.payTok+(E2E.isKey(d.payEK)?'&k='+d.payEK:'');return base+'#'+b64url(JSON.stringify(o))}
 const payUp={};
 async function ensurePayShort(d){if(!d||d.kind==='estimate'||!menuCloudOK())return;const o=payData(d);if(!o.m.length||+o.b<=0)return;const key=JSON.stringify(o);if(d.payTok&&d.payKey===key&&d.paySid&&d.paySid===S.profile.sellerId)return; /* links made before the seller check get re-saved once with it */
   if(payUp[d.id])return payUp[d.id];
-  payUp[d.id]=(async()=>{try{if(!d.payTok){d.payTok=newTok();d.paySecret=newTok()}
+  payUp[d.id]=(async()=>{try{if(!d.payTok){d.payTok=newTok();d.paySecret=newTok();d.payEK=E2E.newKey()}
+    const ek=E2E.isKey(d.payEK)?d.payEK:'',body=ek?await E2E.encText(ek,key):key; /* encrypted: the cloud cannot read it */
     /* seller account: proves to the customer that this link comes from the same seller as always (anti-scam) */
     if(!/^[0-9a-f]{32}$/.test(S.profile.sellerId||'')){S.profile.sellerId=newTok();S.profile.sellerSecret=newTok();persist()}
-    let sid='';try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret});sid=S.profile.sellerId}
-    catch(e){await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:key})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payKey=key;real.paySid=sid||'';persist()}catch(e){}finally{delete payUp[d.id]}})();
+    let sid='';try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret});sid=S.profile.sellerId}
+    catch(e){await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payEK=d.payEK;real.payKey=key;real.paySid=sid||'';persist()}catch(e){}finally{delete payUp[d.id]}})();
   return payUp[d.id]}
 async function sharePayLink(d){await ensurePayShort(d);const l=payLink(d);if(!l){toast(rt('Agrega un método de pago en Mi cartera','Add a payment method in My wallet'));return}
   const txt=rt('Paga la factura #','Pay invoice #')+d.number+' · '+money(calc(d).balance);
@@ -1701,12 +1708,12 @@ const normAmt=x=>(Math.round((+String(x||'').replace(/[^0-9.]/g,'')||0)*100)/100
 function sealTagOf(r,i,a){return sha256hex(JSON.stringify(['obrero-ref-1',normRef(r),normNum(i),normAmt(a)]))}
 function sealLink(d,full){const s=d.seal;let u=new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#n='+s.net+'&t='+s.txid+'&h='+s.h;
   if(s.r)u+='&r='+encodeURIComponent(s.r)+'&i='+encodeURIComponent(s.i)+'&a='+s.a;
-  if(s.dt)u+='&d='+s.dt;else if(full&&s.c)u+='&c='+b64url(s.c);return u}
+  if(s.dt)u+='&d='+s.dt+(E2E.isKey(s.dk)?'&dk='+s.dk:'');else if(full&&s.c)u+='&c='+b64url(s.c);return u}
 /* the sealed invoice text waits in the cloud under a random code, so even a printed QR opens the full invoice
    (from, to, total, items); the verify page re-checks it against the fingerprint on the chain */
 const sealDocUp={};
 async function ensureSealDoc(d){if(!d||!sealOk(d)||d.seal.dt||!menuCloudOK())return;if(sealDocUp[d.id])return sealDocUp[d.id];
-  sealDocUp[d.id]=(async()=>{try{const tok=newTok(),sec=newTok();await menuRpc('sign_offer',{p_tok:tok,p_secret:sec,p_doc:JSON.stringify({v:1,c:d.seal.c})});const real=S.docs[d.id]||d;if(real.seal&&real.seal.h===d.seal.h){real.seal.dt=tok;persist()}}catch(e){}finally{delete sealDocUp[d.id]}})();
+  sealDocUp[d.id]=(async()=>{try{const tok=newTok(),sec=newTok(),ek=E2E.newKey();await menuRpc('sign_offer',{p_tok:tok,p_secret:sec,p_doc:await E2E.encText(ek,JSON.stringify({v:1,c:d.seal.c}))});const real=S.docs[d.id]||d;if(real.seal&&real.seal.h===d.seal.h){real.seal.dt=tok;real.seal.dk=ek;persist()}}catch(e){}finally{delete sealDocUp[d.id]}})();
   return sealDocUp[d.id]}
 let sealOff=false,sealBusy={};
 async function sealDoc(d,quiet){
