@@ -16,7 +16,7 @@ if(ENABLED){try{sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnon
 const AKEY='obrero-account-v1';
 
 Object.assign(L.en,{
-rcTitle:'Your recovery code',rcWarn:'Your cloud copy is now encrypted on this phone with your password: not even the app owner can read it. Write this code on paper and keep it safe. If you forget your password, this code is the only way to get your data back.',rcSaved:'I wrote it down',
+rcTitle:'Your recovery code',rcWarn:'Your cloud copy is now encrypted on this phone with your password: we cannot read it without your password. Write this code on paper and keep it safe. If you forget your password, this code is the only way to get your data back.',rcSaved:'I wrote it down',
 encOn:'🔒 Encrypted: only you can read your cloud copy.',encOff:'Your cloud copy is not encrypted yet.',encBtn:'Encrypt my cloud copy',encAsk:'Type your account password to encrypt your cloud copy.',
 lockedMsg:'Your cloud copy is encrypted. Type your password once on this phone to keep syncing.',unlockBtn:'Unlock',
 rcEnterTitle:'Type your recovery code',rcEnterSub:'Your password changed, so your encrypted copy needs the recovery code you wrote down.',rcLbl:'Recovery code',
@@ -41,7 +41,7 @@ syncing:'Syncing…',synced:'Saved to cloud',syncFail:'Could not sync. Will retr
 signOutKeep:'Sign out (keep data on this phone)',signOutWipe:'Sign out and erase this phone',wipeConfirm:'Erase all invoices on this phone? They stay in your account.',
 photosLocal:'Job photos stay on this phone. They are uploaded only when you share them with a customer.',protectBanner:'Protect your invoices: create a free account so you don’t lose them if you lose your phone.',
 cloudOff:'Cloud accounts are not set up yet in this copy of the app.',wordlistFail:'Need internet to create or enter your phrase.',
-emailPrivacy:'Your data is encrypted on this phone with your password before upload. Nobody else can read it.',seedPrivacy:'Your data is encrypted on this phone before upload. Nobody else can read it.',
+emailPrivacy:'Your data is encrypted on this phone with your password before upload. We cannot read it without your password.',seedPrivacy:'Your data is encrypted on this phone before upload. Nobody else can read it.',
 signedIn:'Signed in',created:'Account created',
 mfaTitle:'Authenticator app (2-step)',mfaOffSub:'Optional. Adds a 6-digit code from an app like Aegis, 2FAS, Google Authenticator or Authy when you sign in.',
 mfaOn:'2-step is ON',mfaTurnOn:'Turn on 2-step',mfaTurnOff:'Turn off 2-step',mfaScan:'1. Open your authenticator app and scan this code (or copy the key).',
@@ -50,7 +50,7 @@ mfaLoginCode:'Type the 6-digit code from your authenticator app',mfaBadCode:'Wro
 mfaLost:'Lost your authenticator? Write to the app owner from the email on your account to reset it.',copyKey:'Copy key'
 });
 Object.assign(L.es,{
-rcTitle:'Tu código de rescate',rcWarn:'Tu copia en la nube ahora va cifrada en este teléfono con tu contraseña: ni el dueño de la app puede leerla. Escribe este código en papel y guárdalo. Si olvidas tu contraseña, este código es la única forma de recuperar tus datos.',rcSaved:'Ya lo escribí',
+rcTitle:'Tu código de rescate',rcWarn:'Tu copia en la nube ahora va cifrada en este teléfono con tu contraseña: no la podemos leer sin tu contraseña. Escribe este código en papel y guárdalo. Si olvidas tu contraseña, este código es la única forma de recuperar tus datos.',rcSaved:'Ya lo escribí',
 encOn:'🔒 Cifrada: solo tú puedes leer tu copia en la nube.',encOff:'Tu copia en la nube todavía no está cifrada.',encBtn:'Cifrar mi copia en la nube',encAsk:'Escribe la contraseña de tu cuenta para cifrar tu copia en la nube.',
 lockedMsg:'Tu copia en la nube está cifrada. Escribe tu contraseña una vez en este teléfono para seguir sincronizando.',unlockBtn:'Desbloquear',
 rcEnterTitle:'Escribe tu código de rescate',rcEnterSub:'Tu contraseña cambió, así que tu copia cifrada necesita el código de rescate que escribiste en papel.',rcLbl:'Código de rescate',
@@ -75,7 +75,7 @@ syncing:'Sincronizando…',synced:'Guardado en la nube',syncFail:'No se pudo sin
 signOutKeep:'Cerrar sesión (dejar datos en este teléfono)',signOutWipe:'Cerrar sesión y borrar este teléfono',wipeConfirm:'¿Borrar todas las facturas de este teléfono? Siguen guardadas en tu cuenta.',
 photosLocal:'Las fotos del trabajo se quedan en este teléfono. Solo se suben cuando las compartes con un cliente.',protectBanner:'Protege tus facturas: crea una cuenta gratis para no perderlas si pierdes el teléfono.',
 cloudOff:'Las cuentas en la nube todavía no están configuradas en esta copia de la app.',wordlistFail:'Necesitas internet para crear o escribir tu frase.',
-emailPrivacy:'Tus datos se cifran en este teléfono con tu contraseña antes de subirse. Nadie más los puede leer.',seedPrivacy:'Tus datos se cifran en este teléfono antes de subirse. Nadie más los puede leer.',
+emailPrivacy:'Tus datos se cifran en este teléfono con tu contraseña antes de subirse. No los podemos leer sin tu contraseña.',seedPrivacy:'Tus datos se cifran en este teléfono antes de subirse. Nadie más los puede leer.',
 signedIn:'Sesión iniciada',created:'Cuenta creada',
 mfaTitle:'App autenticadora (2 pasos)',mfaOffSub:'Opcional. Al entrar te pide un código de 6 dígitos de una app como Aegis, 2FAS, Google Authenticator o Authy.',
 mfaOn:'2 pasos ACTIVADO',mfaTurnOn:'Activar 2 pasos',mfaTurnOff:'Desactivar 2 pasos',mfaScan:'1. Abre tu app autenticadora y escanea este código (o copia la llave).',
@@ -143,20 +143,36 @@ let ACC=null;
 function loadAcc(){try{ACC=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(e){ACC=null}}
 function saveAcc(){try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):localStorage.removeItem(AKEY)}catch(e){}}
 let syncState='idle';
-const SYNC_KEYS=['profile','clients','jobs','docs','saved','wallet','expenses'];
+const SYNC_KEYS=['profile','clients','jobs','docs','saved','wallet','expenses','recur','products','sales']; /* store menu, sales and repeat invoices travel too */
 function snapshot(){const data={};SYNC_KEYS.forEach(k=>data[k]=S[k]);return JSON.stringify({v:1,savedAt:(S.meta&&S.meta.savedAt)||Date.now(),data})}
 function hasLocalData(){return Object.keys(S.docs).length+Object.keys(S.clients).length>0}
 function applyRemote(obj){
   window.cloudApplying=true;
   SYNC_KEYS.forEach(k=>{if(obj.data[k])S[k]=obj.data[k]});
   S.profile.started=true;S.meta={...(S.meta||{}),savedAt:obj.savedAt};
+  if(ACC){ACC.seen=obj.savedAt;ACC.seenLocal=obj.savedAt;saveAcc()}
   lang=S.profile.lang||lang;
   try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}
   window.cloudApplying=false;
   showWelcome=false;render();const top=stack[stack.length-1];if(top&&top.live)redrawSheet();
 }
 
+/* Two phones on one account: when the cloud copy was changed by the other phone, join both
+   instead of letting one erase the other. Each record keeps the newer edit; records only on one phone are kept. */
+function mergeRemote(r){
+  window.cloudApplying=true;
+  SYNC_KEYS.forEach(k=>{const rv=r.data&&r.data[k];if(!rv||typeof rv!=='object')return;
+    if(k==='profile'){S.profile.nextInvoice=Math.max(+S.profile.nextInvoice||0,+rv.nextInvoice||0)||S.profile.nextInvoice;return}
+    S[k]=S[k]||{};for(const [id,v] of Object.entries(rv)){const l=S[k][id];
+      if(!l)S[k][id]=v;else if(v&&typeof v==='object'&&(+v.updatedAt||0)>(+l.updatedAt||0))S[k][id]=v}});
+  S.meta={...(S.meta||{}),savedAt:Date.now()};
+  try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){}
+  window.cloudApplying=false;
+  render();const top=stack[stack.length-1];if(top&&top.live)redrawSheet();
+}
+
 /* ---------- server calls ---------- */
+let lastRaw=null;
 async function remoteGet(){
   if(!ACC)return null;
   if(ACC.mode==='seed'){
@@ -164,20 +180,24 @@ async function remoteGet(){
     if(error)throw error;if(!data||!data.length)return null;
     return JSON.parse(await decryptStr(ACC.key,data[0].data));
   }
-  const raw=await emailRaw();if(!raw)return null;
+  const raw=await emailRaw();lastRaw=raw;if(!raw)return null;
   if(!raw.e2)return raw;   /* older plain copy */
   if(!ACC.dk)throw lockedErr();
   try{const o=JSON.parse(await decryptStr(ACC.dk,raw.d));if(!ACC.envDirty){ACC.env={e2:1,s:raw.s,wp:raw.wp,wr:raw.wr};saveAcc()}return o}
   catch(e){delete ACC.dk;delete ACC.env;saveAcc();throw lockedErr()}   /* the key changed on another phone */
 }
 async function remotePut(){
-  if(!ACC)return;const payload=snapshot();
+  if(!ACC)return;
+  /* look at the cloud first: if another phone saved since our last sync, join its changes before uploading */
+  const cur=await remoteGet();
+  if(cur&&cur.savedAt&&cur.savedAt!==ACC.seen&&cur.savedAt!==((S.meta&&S.meta.savedAt)||0))mergeRemote(cur);
+  const payload=snapshot();
   if(ACC.mode==='seed'){
     const {error}=await sb.rpc('vault_put',{p_id:ACC.vaultId,p_secret:ACC.secret,p_data:await encryptStr(ACC.key,payload)});
     if(error)throw error;
   }else{
     const {data:{user}}=await sb.auth.getUser();if(!user)throw new Error('session');
-    let body,raw=null;try{raw=await emailRaw()}catch(e){}
+    let body,raw=lastRaw; /* read just above by remoteGet; if that read failed we never get here */
     if(ACC.dk&&ACC.env){
       /* another phone may have changed the password lock: keep its newer lock, unless this phone just changed it */
       if(raw&&raw.e2&&!ACC.envDirty){if(raw.s===ACC.env.s)ACC.env={e2:1,s:raw.s,wp:raw.wp,wr:raw.wr};else{delete ACC.dk;delete ACC.env;saveAcc();throw lockedErr()}}
@@ -187,7 +207,7 @@ async function remotePut(){
     const {error}=await sb.from('user_data').upsert({user_id:user.id,data:body,updated_at:new Date().toISOString()});
     if(error)throw error;
   }
-  ACC.envDirty=false;ACC.lastSync=Date.now();saveAcc();
+  ACC.envDirty=false;ACC.lastSync=Date.now();ACC.seen=JSON.parse(payload).savedAt;ACC.seenLocal=ACC.seen;saveAcc();
 }
 let pushT=null;
 async function pushNow(showToast){
@@ -195,18 +215,21 @@ async function pushNow(showToast){
   try{await remotePut();syncState='ok';if(showToast)toast(t('synced'))}catch(e){console.warn(e);syncState=e&&e.locked?'locked':'fail';if(showToast)toast(e&&e.locked?t('lockedMsg'):t('syncFail'))}
   refreshAcct();
 }
-window.cloudSchedule=function(){if(!ENABLED||!ACC||window.cloudApplying)return;clearTimeout(pushT);pushT=setTimeout(()=>pushNow(false),4000)};
+window.cloudSchedule=function(){if(!ENABLED||!ACC||window.cloudApplying)return;clearTimeout(pushT);pushT=setTimeout(()=>pushNow(false),20000)};
 async function pullAndMerge(){
   if(!ENABLED||!ACC)return;
   try{const r=await remoteGet();if(!r){await pushNow(false);return}
-    const localAt=(S.meta&&S.meta.savedAt)||0;
-    if(r.savedAt>localAt)applyRemote(r);else if(localAt>r.savedAt)await pushNow(false);
+    const localAt=(S.meta&&S.meta.savedAt)||0,localChanged=localAt!==(ACC.seenLocal||0);
+    if(r.savedAt===ACC.seen){if(localChanged)await pushNow(false)}          /* nobody else changed the cloud */
+    else if(!localChanged&&ACC.seen)applyRemote(r);                         /* only the other phone changed things */
+    else if(!ACC.seen&&r.savedAt>localAt)applyRemote(r);                    /* first sync on this version of the app */
+    else{mergeRemote(r);await pushNow(false)}                               /* both changed: join them */
     ACC.lastSync=Date.now();saveAcc();syncState='ok';
   }catch(e){console.warn(e);syncState=e&&e.locked?'locked':'fail'}
   refreshAcct();
 }
 window.addEventListener('online',()=>{if(ACC)pushNow(false)});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&ACC&&pushT){pushNow(false)}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&ACC&&pushT){pushNow(false)}else if(document.visibilityState==='visible'&&ACC&&Date.now()-(ACC.lastSync||0)>60000){pullAndMerge()}});
 
 /* ---------- UI ---------- */
 let rcShown='',pwPending='';
@@ -224,7 +247,7 @@ function accountSheet(start){view=start||'menu';return{live:false,acct:true,rend
   else if(ACC&&view==='menu'){
     const ls=ACC.lastSync?new Date(ACC.lastSync).toLocaleString(lang==='es'?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'}):t('never');
     body=`<div class="hero"><div class="no" style="font-size:24px">${t('mode_'+ACC.mode)}</div>${ACC.email?`<div class="due">${esc(ACC.email)}</div>`:''}</div>
-    <p class="small">${ACC.mode==='seed'?t('seedPrivacy'):t('emailPrivacy')} ${t('photosLocal')}</p>
+    <p class="small">${ACC.mode==='seed'?t('seedPrivacy'):ACC.dk?t('emailPrivacy'):''} ${t('photosLocal')}</p>
     <div class="kv"><span>${t('lastSync')}</span><span>${syncState==='syncing'?t('syncing'):esc(ls)}</span></div>
     ${syncState==='fail'?`<p class="small red">${t('syncFail')}</p>`:''}
     ${ACC.mode==='email'?(syncState==='locked'?`<div class="note" style="border-color:var(--warn,#E0A83A)">${t('lockedMsg')}</div><button class="btn primary" data-act="acView" data-v="unlock">${t('unlockBtn')}</button>`:ACC.dk?`<p class="small green">${t('encOn')}</p>`:`<p class="small">${t('encOff')}</p><button class="btn" data-act="acView" data-v="encrypt">🔒 ${t('encBtn')}</button>`):''}
@@ -307,7 +330,7 @@ async function finishLogin(acc,isNew){
   if(acc.mode==='email'&&!isNew&&await needsMfa()){afterMfa=acc;view='mfaLogin';redrawSheet();return}
   const pw=acc.pw;delete acc.pw;   /* the password is used here only, never stored */
   if(acc.mode==='email'&&pw){
-    const raw=isNew?null:await emailRaw().catch(()=>null);
+    const raw=isNew?null:await emailRaw(); /* a failed read stops here instead of making a new lock */
     if(raw&&raw.e2){try{acc.dk=await openEnv(raw,'pw',pw);acc.env={e2:1,s:raw.s,wp:raw.wp,wr:raw.wr}}catch(e){ACC=acc;saveAcc();pwPending=pw;view='rcEnter';redrawSheet();return}}
     else{const m=await makeEnvelope(pw);acc.dk=m.dk;acc.env=m.env;acc.envDirty=true;rcShown=m.rc}
   }
@@ -397,7 +420,7 @@ Object.assign(A,{
   }),
   acSignOut:async()=>{if(ACC&&ACC.mode==='email'){try{await sb.auth.signOut()}catch(e){}}ACC=null;saveAcc();view='menu';redrawSheet();render()},
   acAskWipe:()=>{document.getElementById('wipeZone').innerHTML=`<div class="confirm"><p style="margin:0 0 10px">${t('wipeConfirm')}</p><div class="btns" style="margin:0"><button class="btn" data-act="back0">${t('cancel')}</button><button class="btn bad" data-act="acWipe">${t('yesDel')}</button></div></div>`},
-  acWipe:async()=>{await pushNow(false);if(ACC&&ACC.mode==='email'){try{await sb.auth.signOut()}catch(e){}}ACC=null;saveAcc();try{localStorage.removeItem(LKEY)}catch(e){}location.reload()}
+  acWipe:async()=>{await pushNow(false);if(ACC&&ACC.mode==='email'){try{await sb.auth.signOut()}catch(e){}}ACC=null;saveAcc();try{localStorage.removeItem(LKEY);Object.keys(localStorage).filter(k=>/^obrero-/.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}try{indexedDB.deleteDatabase('obrero-photos')}catch(e){}setTimeout(()=>location.reload(),300)}
 });
 
 /* hooks used by index.html */

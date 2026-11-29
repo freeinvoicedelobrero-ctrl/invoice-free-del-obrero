@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
@@ -61,6 +61,7 @@ h1{font-size:26px;margin:6px 0 2px;overflow-wrap:anywhere}
     var c3=el('div','card');c3.appendChild(el('div','small',T.code));c3.appendChild(el('div','code',h.slice(0,16).toUpperCase().match(/.{4}/g).join('-')));
     c3.appendChild(el('p','small',T.codeNote));c3.appendChild(el('div','full','SHA-256 '+h));app.appendChild(c3);
     if(o.pf){var c4=el('div','card');c4.appendChild(el('div','small',T.proof));c4.appendChild(el('div','full',String(o.pf).slice(0,800)));c4.appendChild(el('p','small',T.proofHow));app.appendChild(c4)}
+    app.appendChild(el('p','small',es?'Este recibo lo hizo el vendedor con la app. Si tienes duda, confírmalo con el negocio.':'This receipt was made by the seller with the app. If in doubt, confirm it with the business.'));
     app.appendChild(el('p','foot','Invoice Free del Obrero'));
   }).catch(fail);
 })();

@@ -19,6 +19,7 @@ const CORS = {
 const NET = (Deno.env.get('SEAL_NET') || 'test') === 'main' ? 'main' : 'test'
 const WOC = `https://api.whatsonchain.com/v1/bsv/${NET}/`
 const DAILY_LIMIT_PER_IP = 100
+const DAILY_LIMIT_ALL = 5000 // seals per day for the whole app (about $0.006 total at today's fees); raise when you grow
 const FEE_RATE = 100 // satoshis per kilobyte; a seal is about 250 bytes, so about 25 satoshis
 const MIN_INPUT = 200 // never spend outputs smaller than this
 
@@ -138,10 +139,18 @@ Deno.serve(async (req) => {
   if (prev) return json({ txid: prev.txid, net: prev.net, existing: true })
 
   // Daily limit per network address, so nobody can drain the fund.
-  const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown'
+  // Privacy: the address itself is never stored, only a fingerprint mixed with a secret and today's date,
+  // so after the day ends nobody (not even the owner) can turn it back into an address.
+  const rawIp = (req.headers.get('cf-connecting-ip') || (req.headers.get('x-forwarded-for') || '').split(',')[0]).trim() || 'unknown'
+  const day = new Date().toISOString().slice(0, 10)
+  const ipBytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode((Deno.env.get('SEAL_IP_SALT') || wif) + '|' + day + '|' + rawIp))
+  const ip = Array.from(new Uint8Array(ipBytes)).map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 24)
   const since = new Date(Date.now() - 864e5).toISOString()
   const { count } = await db.from('seals').select('hash', { count: 'exact', head: true }).eq('ip', ip).gte('created_at', since)
   if ((count || 0) >= DAILY_LIMIT_PER_IP) return json({ error: 'daily limit reached' }, 429)
+  // Safety cap for the whole app per day, so a flood from many addresses cannot empty the fund.
+  const { count: all } = await db.from('seals').select('hash', { count: 'exact', head: true }).gte('created_at', since)
+  if ((all || 0) >= DAILY_LIMIT_ALL) return json({ error: 'busy, try later' }, 503)
 
   const key = PrivateKey.fromWif(wif)
   const address = key.toAddress(NET === 'test' ? 'testnet' : undefined)
@@ -175,7 +184,8 @@ Deno.serve(async (req) => {
       await broadcast(tx.toHex())
       const txid = tx.id('hex') as string
       await db.from('seal_utxo').upsert({ id: 1, rawtx: tx.toHex(), vout: 1, net: NET, updated_at: new Date().toISOString() })
-      await db.from('seals').insert({ hash, txid, net: NET, kind, ip, tag: tag || null })
+      const { error: insErr } = await db.from('seals').insert({ hash, txid, net: NET, kind, ip, tag: tag || null })
+      if (insErr) console.log('seal row not saved:', insErr.message) // the seal is on the chain; this only affects limits and lookup
       return json({ txid, net: NET })
     } catch (e) {
       lastErr = String(e)

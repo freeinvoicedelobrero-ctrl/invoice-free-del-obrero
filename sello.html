@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob: https:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex">
@@ -53,7 +53,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     memo:'Referencia (Memo)',num:'# de factura',total:'Total de la factura',check:'Verificar',checking:'Revisando la cadena Bitcoin SV…',
     ok:'Factura verificada',okSub:'Estos datos están grabados en la cadena Bitcoin SV. Nadie puede cambiarlos ni borrarlos.',
     wait:'Sellada · confirmando',waitSub:'Ya está en la red Bitcoin SV. Queda en un bloque en unos 10 minutos.',
-    sealedOn:'Sellada el',block:'En el bloque',inv:'Factura',from:'De',to:'Para',date:'Fecha',memoS:'Referencia',
+    sealedOn:'Sellada el',block:'En el bloque',inv:'Factura',from:'De (lo escribió quien envía)',to:'Para',date:'Fecha',memoS:'Referencia',
     compare:'Compara estos datos con tu copia. Si el total o el # no coinciden, tu copia fue cambiada.',
     none:'No encontré un sello con estos datos',noneSub:'Revisa que escribiste bien la Referencia, el # y el total (con centavos). Si están bien, esta factura no se selló o fue cambiada después.',
     bad:'NO coincide',badSub:'La transacción existe, pero no contiene estos datos. La factura o el enlace fueron cambiados.',
@@ -66,7 +66,7 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     memo:'Memo (reference)',num:'Invoice #',total:'Invoice total',check:'Verify',checking:'Checking the Bitcoin SV blockchain…',
     ok:'Invoice verified',okSub:'These details are written on the Bitcoin SV blockchain. Nobody can change or delete them.',
     wait:'Sealed · confirming',waitSub:'It is already on the Bitcoin SV network. It lands in a block in about 10 minutes.',
-    sealedOn:'Sealed on',block:'In block',inv:'Invoice',from:'From',to:'To',date:'Date',memoS:'Memo',
+    sealedOn:'Sealed on',block:'In block',inv:'Invoice',from:'From (as written by the sender)',to:'To',date:'Date',memoS:'Memo',
     compare:'Compare these details with your copy. If the total or the # don\'t match, your copy was changed.',
     none:'No seal found with these details',noneSub:'Check the Memo, invoice # and total (with cents). If they are right, this invoice was not sealed or was changed after.',
     bad:'Does NOT match',badSub:'The transaction exists but does not contain these details. The invoice or the link was changed.',
@@ -104,7 +104,9 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
   function verDate(v){return v.at?new Date(v.at).toLocaleString(es?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'}):''}
   function versionCards(canon){if(!VER||!canon)return;
     var hexOk=function(x){return x&&/^[0-9a-f]{64}$/.test(x.t||'')&&/^[0-9a-f]{64}$/.test(x.h||'')};
-    if(VER.next&&hexOk(VER.next)){var nx=VER.next,c=el('div','card warn');
+    /* a "newer version" is only shown after its text matches its fingerprint and that fingerprint is really on the chain */
+    if(VER.next&&hexOk(VER.next)&&typeof VER.next.c==='string'){var nx=VER.next;sha(nx.c).then(function(h){if(h!==nx.h)return null;return checkTx(nx.n==='main'?'main':'test',nx.t,['066f627265726f20'+nx.h]).catch(function(){return null})}).then(function(r){if(r&&r.ok)showNext(nx)})}
+    function showNext(nx){var c=el('div','card warn');
       c.appendChild(el('p','big','⚠ '+(es?'Hay una versión más nueva de esta factura':'A newer version of this invoice exists')));
       c.appendChild(el('p','small',(es?'Sellada el ':'Sealed on ')+verDate(nx)+'. '+(es?'Esta versión fue real en su fecha, pero ya fue reemplazada.':'This version was real on its date, but it was replaced.')));
       var nc=null;try{nc=JSON.parse(nx.c)}catch(e){}

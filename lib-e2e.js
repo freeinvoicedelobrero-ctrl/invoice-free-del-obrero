@@ -27,7 +27,7 @@ var E2E = (function () {
     isEnc: function (t) { return typeof t === 'string' && t.indexOf('e1:') === 0 },
     encText: function (k, t) { return enc(k, te.encode(t)).then(function (s) { return 'e1:' + s }) },
     decText: function (k, t) {
-      if (typeof t !== 'string' || t.indexOf('e1:') !== 0) return Promise.resolve(t);
+      if (typeof t !== 'string' || t.indexOf('e1:') !== 0) return isKey(k) ? Promise.reject(new Error('notenc')) : Promise.resolve(t); /* a link with a key only accepts scrambled data, so a swapped plain copy is refused */
       if (!isKey(k)) return Promise.reject(new Error('nokey'));
       return dec(k, t.slice(3)).then(function (b) { return td.decode(b) })
     },
@@ -38,7 +38,7 @@ var E2E = (function () {
       return enc(k, fromB64(m[2])).then(function (s) { return 'e1:' + m[1] + ':' + s })
     },
     decPhoto: function (k, t) {
-      if (typeof t !== 'string' || t.indexOf('e1:') !== 0) return Promise.resolve(t);
+      if (typeof t !== 'string' || t.indexOf('e1:') !== 0) return isKey(k) ? Promise.reject(new Error('notenc')) : Promise.resolve(t);
       var m = /^e1:(image\/(?:jpeg|png|webp)):([A-Za-z0-9_-]+)$/.exec(t);
       if (!m || !isKey(k)) return Promise.reject(new Error('nokey'));
       return dec(k, m[2]).then(function (b) { return 'data:' + m[1] + ';base64,' + toB64(b) })
