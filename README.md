@@ -45,12 +45,13 @@ https://freeinvoicedelobrero-ctrl.github.io/invoice-free-del-obrero/?go=newInvoi
   &phone=6125551234            optional
   &email=lalo@example.com      optional
   &addr=934 Farm Rd            optional
-  &item=Roof repair|1|job|450  description|quantity|unit|price  (repeat &item= for more lines)
+  &item=Roof%20repair&qty=1&unit=job&price=450   one line: item, qty, unit, price (repeat all 4 for each line)
   &notes=Thank you             optional
   &due=15                      days until due, optional
 ```
 
-Use `go=newEstimate` for an estimate. URL-encode each value (spaces as `%20`, `|` as `%7C`).
+Use `go=newEstimate` for an estimate. URL-encode each value (spaces as `%20`).
+The short form `&item=Roof repair|1|job|450` (description|qty|unit|price) also works, but some chat apps cut the `|` symbol, so the long form is safer.
 
 **Prompt for your AI assistant / Instrucción para tu asistente de IA:**
 > When I describe a job, make me a link to start the invoice in Invoice Free del Obrero, using the link format in
