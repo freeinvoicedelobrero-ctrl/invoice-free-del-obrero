@@ -216,7 +216,7 @@ textarea.in{min-height:84px;resize:vertical}
 .confirm{border:1px solid var(--bad);border-radius:12px;padding:12px;margin:10px 0}
 .bar{height:10px;background:var(--surface-2);border-radius:5px;overflow:hidden;margin-top:6px}
 .bar i{display:block;height:100%;background:var(--accent)}
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom,0px));z-index:30;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:calc(100% - 32px)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(170px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;max-width:calc(100% - 32px)}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .seg button{flex:1;background:var(--surface);border:0;padding:10px}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--bg);font-weight:600}
@@ -587,7 +587,7 @@ function vMore(){
   ${sec(t('secWorkflow'),it('jobs',t('jobs')))}
   ${sec(t('secCashflow'),it('walletOpen',t('wallet'),esc(t('walletHeader'))))}
   ${sec(t('secItems'),it('recurOpen',rt('Facturas recurrentes','Recurring invoices'))+it('savedItems',t('savedItems'))+it('expensesOpen',t('expenses'),expMonth?t('thisMonth')+': '+money(expMonth):''))}
-  ${sec(t('secInsights'),it('reports',t('reports')))}
+  ${sec(t('secInsights'),it('reports',t('reports'))+it('aiOpen',rt('🤖 Usar con tu asistente de IA','🤖 Use with your AI assistant'),rt('Dicta el trabajo y te arma la factura','Describe the job, get the invoice ready')))}
   ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
   ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about'))+it('legalOpen',rt('Términos y privacidad','Terms & privacy'),rt('Reportar abuso','Report abuse')))}
   </div>
@@ -885,15 +885,20 @@ function pushRow(){if(!('Notification' in window)&&!pushIOSNeedsInstall())return
 async function pushOn(){
   if(pushIOSNeedsInstall()){popCard(`<div style="padding:16px 18px"><b>📲 ${rt('Primero instala la app','Install the app first')}</b><p class="small">${rt('En iPhone: toca Compartir ⬆️ y luego "Agregar a inicio". Abre la app desde el ícono y vuelve a tocar "Avisarme en el teléfono".','On iPhone: tap Share ⬆️, then "Add to Home Screen". Open the app from the icon and tap "Alert me on my phone" again.')}</p></div>`);return}
   if(!pushSupported()){toast(rt('Este navegador no permite alertas','This browser does not support alerts'));return}
+  const btn=document.querySelector('[data-act="pushOn"]');if(btn){if(btn.disabled)return;btn.disabled=true;btn.textContent='⏳ '+rt('Activando…','Turning on…')}
+  const step=x=>{if(btn)btn.textContent='⏳ '+x};
+  const late=(p,ms,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what)),ms))]);
   try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast(rt('Permiso negado. Actívalo en Ajustes del teléfono.','Permission denied. Turn it on in your phone settings.'));return}
-    const reg=await navigator.serviceWorker.ready;const {key}=await pushCall({op:'key'});
+    step(rt('Preparando el teléfono…','Getting the phone ready…'));
+    const reg=await late(navigator.serviceWorker.ready,8000,rt('la app no terminó de instalarse; ciérrala y ábrela otra vez','the app did not finish installing; close it and open it again'));
+    step(rt('Conectando…','Connecting…'));const {key}=await late(pushCall({op:'key'}),15000,rt('sin respuesta del servidor','no answer from the server'));
     const raw=Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((key.length+3)%4)),c=>c.charCodeAt(0));
-    let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw});
+    step(rt('Pidiendo permiso al teléfono…','Asking the phone…'));let sub=await reg.pushManager.getSubscription();if(!sub)sub=await late(reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:raw}),20000,rt('el teléfono no respondió (revisa que las notificaciones de Chrome estén permitidas)','the phone did not answer (check that Chrome notifications are allowed)'));
     /* the alert channel comes from a secret only this app knows, so someone with a customer link cannot sign up to read your alerts */
     if(!/^[0-9a-f]{32}$/.test(S.profile.pushKey||'')){S.profile.pushKey=newTok();S.profile.pushId=(await sha256hex(S.profile.pushKey)).slice(0,32)}
-    await pushCall({op:'sub',ch:S.profile.pushId,k:S.profile.pushKey,lang,sub:sub.toJSON()});S.profile.pushOn=true;commit();
+    step(rt('Guardando…','Saving…'));await late(pushCall({op:'sub',ch:S.profile.pushId,k:S.profile.pushKey,lang,sub:sub.toJSON()}),15000,rt('sin respuesta del servidor','no answer from the server'));S.profile.pushOn=true;commit();
     await pushCall({op:'test',ch:S.profile.pushId}).catch(()=>{});toast(rt('✓ Alertas activas','✓ Alerts on'));alertsPop()
-  }catch(e){toast(rt('No se pudo activar: ','Could not turn on: ')+(e.message||e))}}
+  }catch(e){popCard(`<div style="padding:16px 18px"><b>⚠️ ${rt('No se pudieron activar las alertas','Could not turn on alerts')}</b><p class="small">${esc(String(e&&e.message||e))}</p><p class="small" style="opacity:.8">${rt('Revisa tu internet y vuelve a intentar. Si sigue igual, manda captura de este mensaje.','Check your internet and try again. If it keeps happening, send a screenshot of this message.')}</p><button class="btn primary" style="width:100%" data-act="alerts">${rt('Volver','Back')}</button></div>`)}}
 async function pushOff(){try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();if(sub){await pushCall({op:'unsub',ch:S.profile.pushId,endpoint:sub.endpoint}).catch(()=>{});await sub.unsubscribe()}}catch(e){}S.profile.pushOn=false;commit();toast(rt('Alertas apagadas','Alerts off'));alertsPop()}
 function alertsPop(){const a=alertsList();const when=t0=>{const m=Math.round((Date.now()-t0)/60000);return m<1?rt('ahora','now'):m<60?m+' min':m<1440?Math.round(m/60)+' h':new Date(t0).toLocaleDateString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric'})};
   popCard(`<div style="padding:14px 18px 6px;display:flex;justify-content:space-between;align-items:center"><b style="font-size:17px">🔔 ${rt('Alertas','Alerts')}</b>${a.length?`<button class="textbtn" data-act="alertsClear" data-keep="1">${rt('Borrar todo','Clear all')}</button>`:''}</div>
@@ -970,6 +975,33 @@ function docDetail(id){return{live:true,pay:true,chk(){const d=S.docs[id];if(d&&
 /* ---------- editor ---------- */
 let D=null;
 const emptyItem=()=>({desc:'',qty:1,unit:'',rate:0});
+/* ---- Fill an invoice from a link (any app or AI assistant can make one; nothing goes through a server) ----
+   ?go=newInvoice  (or newEstimate)
+   &client=Name &phone=... &email=... &addr=...
+   &item=Description|qty|unit|price   (repeat &item= for more lines)
+   &notes=...  &due=days
+   The person always sees what the link wants and taps "Open draft"; nothing is saved until they press Save. */
+function linkPrefill(q,kind){
+  const txt=(k,n)=>String(q.get(k)||'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n);
+  const num=v=>{v=parseFloat(String(v||'').replace(/[^0-9.\-]/g,''));return isFinite(v)&&v>=0&&v<1e9?Math.round(v*100)/100:0};
+  const items=q.getAll('item').slice(0,50).map(x=>{const a=String(x).split('|');return {desc:String(a[0]||'').trim().slice(0,200),qty:a.length>1?(num(a[1])||1):1,unit:String(a[2]||'').trim().slice(0,12),rate:num(a[3])}}).filter(i=>i.desc||i.rate);
+  const c={name:txt('client',80),mobile:txt('phone',30),email:txt('email',120),address:String(q.get('addr')||'').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').trim().slice(0,300)};
+  if(c.email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email))c.email='';
+  const notes=String(q.get('notes')||'').replace(/[\u0000-\u0009\u000b-\u001f]/g,' ').trim().slice(0,1000),due=parseInt(q.get('due'),10);
+  if(!items.length&&!c.name&&!notes)return null;
+  return {kind,c,items,notes,due:isFinite(due)&&due>=0&&due<=365?due:null}}
+let LP=null;
+function linkAsk(pf){LP=pf;const isEst=pf.kind==='estimate';const tot=pf.items.reduce((s,i)=>s+i.qty*i.rate,0);
+  popCard(`<div style="padding:16px 18px"><b>🔗 ${isEst?rt('Un link quiere empezar un presupuesto','A link wants to start an estimate'):rt('Un link quiere empezar una factura','A link wants to start an invoice')}</b>
+  <p class="small" style="margin:8px 0 4px">${pf.c.name?rt('Cliente: ','Client: ')+esc(pf.c.name)+'<br>':''}${pf.items.map(i=>esc(i.desc||'—')+' × '+esc(String(i.qty))+' · '+esc(money(i.rate))).slice(0,6).join('<br>')}${pf.items.length>6?'<br>…':''}${pf.items.length?'<br><b>'+rt('Total aprox.: ','About: ')+esc(money(tot))+'</b>':''}</p>
+  <p class="small" style="opacity:.8">${rt('Se abre como borrador. No se guarda nada hasta que tú le des Guardar.','It opens as a draft. Nothing is saved until you press Save.')}</p>
+  <div class="btns" style="margin-top:10px"><button class="btn" data-act="linkNo">${t('cancel')}</button><button class="btn primary" data-act="linkYes">${rt('Abrir borrador','Open draft')}</button></div></div>`)}
+function linkOpen(){const pf=LP;LP=null;if(!pf)return;closeMore();let clientId='';
+  if(pf.c.name){const ex=Object.values(S.clients).find(x=>(x.name||'').trim().toLowerCase()===pf.c.name.toLowerCase());
+    if(ex){clientId=ex.id;let ch=false;if(pf.c.mobile&&!ex.mobile){ex.mobile=pf.c.mobile;ch=true}if(pf.c.email&&!(ex.emails||[]).filter(Boolean).length){ex.emails=[pf.c.email];ch=true}if(pf.c.address&&!ex.address){ex.address=pf.c.address;ch=true}if(ch)commit()}
+    else{const cl={id:uid(),name:pf.c.name,mobile:pf.c.mobile,emails:pf.c.email?[pf.c.email]:[],address:pf.c.address,notes:''};S.clients[cl.id]=cl;clientId=cl.id;commit()}}
+  const preset={clientId};if(pf.items.length)preset.items=pf.items;if(pf.notes)preset.notes=pf.notes;if(pf.due!==null)preset.dueDays=pf.due;
+  openEditor(newDoc(pf.kind,preset))}
 function newDoc(kind,preset){
   const p=S.profile;
   const num=kind==='estimate'?(+p.nextEstimate||1001):(+p.nextInvoice||1001);
@@ -1954,7 +1986,9 @@ function docText(d){
   return s;
 }
 function drawQR(doc,text,x,y,size,lvl){if(!window.qrcode||!text)return;try{const q=qrcode(0,lvl||'M');q.addData(text);q.make();const n=q.getModuleCount(),cell=size/n;doc.setFillColor(0,0,0);for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x+c*cell,y+r*cell,cell+0.15,cell+0.15,'F')}catch(e){}}
-async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promise.race([ensureSealDoc(d),new Promise(r=>setTimeout(r,3000))])}catch(e){}
+/* the PDF waits a moment for the Bitcoin seal (an edit or a fresh save may still be sealing), so the seal is printed on the copy you send */
+async function waitSeal(d,ms){const end=Date.now()+ms;while(Date.now()<end){const r=S.docs[d.id];if(!r||r.kind==='estimate'||sealOk(r))return;if(!sealBusy[r.id]){try{await sealDoc(r,true)}catch(e){}if(sealOk(r)||sealOff)return}await new Promise(z=>setTimeout(z,300))}}
+async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promise.race([(async()=>{await waitSeal(d,3500);if(S.docs[d.id]&&S.docs[d.id]!==d&&S.docs[d.id].seal)d.seal=S.docs[d.id].seal;await ensureSealDoc(d)})(),new Promise(r=>setTimeout(r,4500))])}catch(e){}
   if(!window.jspdf){toast('PDF library did not load. Check your connection.');return null}
   const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});
   const p=S.profile,c=calc(d),cl=S.clients[d.clientId]||{},isEst=d.kind==='estimate',j=jobOf(d),dl=docLang(d),T2=(e,x)=>dl==='es'?x:e,loc=dl==='es'?'es-MX':'en-US';
@@ -2144,6 +2178,12 @@ const A={
   filterTo:e=>{tab='invoices';invTab='unpaid';filter=e.dataset.v;query='';render()},
   back:()=>closeSheet(),
   newInvoice:()=>openEditor(newDoc('invoice')),
+  linkYes:()=>linkOpen(),
+  aiOpen:()=>{const base=new URL('./',location.href).href;const pr=rt(
+`Cuando te describa un trabajo, hazme un link para empezar la factura en Invoice Free del Obrero. Formato: ${base}?go=newInvoice&client=NOMBRE&phone=TEL&email=CORREO&addr=DIRECCION&item=Descripcion|cantidad|unidad|precio (repite &item= por cada renglón)&notes=NOTAS&due=DIAS. Usa go=newEstimate para presupuesto. Codifica cada valor para URL. Dame solo el link.`,
+`When I describe a job, make me a link to start the invoice in Invoice Free del Obrero. Format: ${base}?go=newInvoice&client=NAME&phone=PHONE&email=EMAIL&addr=ADDRESS&item=Description|quantity|unit|price (repeat &item= for each line)&notes=NOTES&due=DAYS. Use go=newEstimate for an estimate. URL-encode every value. Give me only the link.`);
+    window._aiPrompt=pr;popCard(`<div style="padding:16px 18px"><b>🤖 ${rt('Usar con tu asistente de IA','Use with your AI assistant')}</b><p class="small">${rt('Copia esta instrucción y pégala en Claude, ChatGPT u otro asistente. Luego dile el trabajo (por ejemplo: "techo para Lalo, 25 cuadros a $200") y te da un link. Al tocarlo se abre la factura lista para revisar. Tus datos no salen de tu teléfono.','Copy this instruction and paste it into Claude, ChatGPT or another assistant. Then describe the job (for example: "roof for Lalo, 25 squares at $200") and it gives you a link. Tap it and the invoice opens ready to review. Your data never leaves your phone.')}</p><div class="small mono" style="max-height:120px;overflow:auto;background:#0f1115;border-radius:8px;padding:8px;word-break:break-all">${esc(pr)}</div><button class="btn primary" style="width:100%;margin-top:10px" data-act="aiCopy" data-keep="1">${rt('Copiar instrucción','Copy instruction')}</button></div>`)},
+  aiCopy:()=>{try{navigator.clipboard.writeText(window._aiPrompt||'').then(()=>toast(rt('✓ Copiado','✓ Copied')),()=>toast(rt('No se pudo copiar','Could not copy')))}catch(e){toast(rt('No se pudo copiar','Could not copy'))}},linkNo:()=>{LP=null;closeMore()},
   newEstimate:()=>openEditor(newDoc('estimate')),
   fab:()=>openFabMenu(),
   newClient:()=>openClientEditor(),
@@ -2405,7 +2445,8 @@ setTimeout(()=>{try{if(!S.profile.firstUse){S.profile.firstUse=Date.now();persis
   S.profile.backupNagAt=Date.now();persist();
   popCard(`<div style="padding:16px 18px"><b>🛟 ${rt('Protege tus facturas','Protect your invoices')}</b><p class="small">${rt('Llevas una semana usando la app y tus datos solo están en este teléfono. Si lo pierdes, se pierden. Crea un respaldo gratis y cifrado en 1 minuto.','You have used the app for a week and your data is only on this phone. If you lose it, it is gone. Make a free, encrypted backup in 1 minute.')}</p><div class="btns" style="margin:0"><button class="btn" data-act="backupNagLater">${rt('Luego','Later')}</button><button class="btn primary" data-act="backupNagGo">${rt('Respaldar','Back up')}</button></div></div>`)}catch(e){}},2500);
 /* app-icon shortcuts: ./?go=newInvoice etc. */
-try{const go=new URLSearchParams(location.search).get('go');if(go&&['newInvoice','newEstimate','storeOpen','reports'].includes(go)&&!showWelcome&&A[go]){history.replaceState(null,'',location.pathname);setTimeout(()=>A[go](),150)}}catch(e){}
+try{const q=new URLSearchParams(location.search),go=q.get('go');if(go&&['newInvoice','newEstimate','storeOpen','reports'].includes(go)&&!showWelcome&&A[go]){history.replaceState(null,'',location.pathname);
+  const pf=(go==='newInvoice'||go==='newEstimate')?linkPrefill(q,go==='newEstimate'?'estimate':'invoice'):null;setTimeout(()=>pf?linkAsk(pf):A[go](),150)}}catch(e){}
 if(madeRecur)setTimeout(()=>toast(rt(`${madeRecur} factura(s) recurrente(s) lista(s) para enviar`,`${madeRecur} recurring invoice(s) ready to send`)),600);
 if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().catch(()=>{})}

@@ -31,6 +31,31 @@ English / Español. Works on any phone, installs to the home screen, and works o
 - PDF download and share, CSV import from Invoice2go, CSV export, full JSON backup/restore
 - Jobs & balances, reports by month and by client
 
+## Create invoices from any app or AI assistant / Crear facturas desde cualquier app o asistente de IA
+
+Any app, website or AI assistant (Claude, ChatGPT and others) can start an invoice or estimate with a simple link.
+The worker always sees what the link wants, taps **Open draft**, reviews it and presses **Save**. Nothing goes through a server.
+
+Cualquier app, página o asistente de IA puede empezar una factura con un link. El trabajador ve lo que trae el link,
+toca **Abrir borrador**, lo revisa y le da **Guardar**. Nada pasa por un servidor.
+
+```
+https://freeinvoicedelobrero-ctrl.github.io/invoice-free-del-obrero/?go=newInvoice
+  &client=Lalo                 customer name (matches an existing client, or creates it)
+  &phone=6125551234            optional
+  &email=lalo@example.com      optional
+  &addr=934 Farm Rd            optional
+  &item=Roof repair|1|job|450  description|quantity|unit|price  (repeat &item= for more lines)
+  &notes=Thank you             optional
+  &due=15                      days until due, optional
+```
+
+Use `go=newEstimate` for an estimate. URL-encode each value (spaces as `%20`, `|` as `%7C`).
+
+**Prompt for your AI assistant / Instrucción para tu asistente de IA:**
+> When I describe a job, make me a link to start the invoice in Invoice Free del Obrero, using the link format in
+> https://github.com/freeinvoicedelobrero-ctrl/invoice-free-del-obrero#create-invoices-from-any-app-or-ai-assistant--crear-facturas-desde-cualquier-app-o-asistente-de-ia
+
 ## Privacy / Privacidad
 No accounts, no server, no ads, no trackers. Everything is saved **only on the device**
 (localStorage + IndexedDB). Use **More → Import & backup → Download full backup** regularly.
