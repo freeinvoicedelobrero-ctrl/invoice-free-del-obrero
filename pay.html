@@ -97,6 +97,18 @@ html,body{background:radial-gradient(1200px 600px at 50% -200px,#141a3a 0%,var(-
 @keyframes dr{to{stroke-dashoffset:0}}
 .toast2{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#fff;color:#000;border-radius:999px;padding:10px 16px;font-weight:600;font-size:14px;transition:all .3s;z-index:9;pointer-events:none}
 .toast2.on{opacity:1;transform:translateX(-50%)}
+/* the modern pay button */
+.paybtn{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 18px;border-radius:18px;color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.2px;
+  background:linear-gradient(135deg,#4D6BFF 0%,#6a55ff 55%,#8b5cff 100%);box-shadow:0 12px 30px rgba(77,107,255,.45),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .12s,box-shadow .2s}
+.paybtn:active{transform:scale(.98)}
+.paybtn:hover{box-shadow:0 16px 40px rgba(106,85,255,.6),inset 0 1px 0 rgba(255,255,255,.3)}
+.paybtn:before{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.2s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+.paybtn .pl{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}.paybtn .pl svg{width:18px;height:18px}
+.paybtn .pt{flex:1;font-variant-numeric:tabular-nums}
+.paybtn .pa{font-size:22px;transition:transform .25s}.paybtn:hover .pa{transform:translateX(4px)}
+.secure{text-align:center;color:var(--muted);font-size:12.5px;margin:10px 0 2px}
+.btn.ghost{background:none;border-color:transparent;color:#aab3ff;min-height:38px;font-weight:600;flex:0 0 auto}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rise{opacity:1;transform:none}}
 </style>
 </head>
@@ -261,7 +273,12 @@ html,body{background:radial-gradient(1200px 600px at 50% -200px,#141a3a 0%,var(-
   function paintStripe(){stripeNotes.forEach(function(n){var em=rcEmail();n.className=em?'ok':'small';n.textContent=em?T.stripeRcpt+em+'.':T.stripeNo})}
   var open=null;
   function panelFor(m){var p=el('div','panel'),pr=P[m.t],use=function(){usedMethod(m)};
-    if(m.t==='stripe'){p.appendChild(el('p','small',T.cardHow));p.appendChild(kv(T.amount,money(bal)));var row=el('div','row');row.appendChild(copyBtn(T.copyAmt,bal.toFixed(2)));if(uri(m))row.appendChild(link('btn p',T.open,function(){return uri(m)},function(){use();try{navigator.clipboard.writeText(bal.toFixed(2));toast2('✓ '+T.amount+' '+T.copied)}catch(e){}},true));p.appendChild(row);var sn=el('p');stripeNotes.push(sn);p.appendChild(sn);paintStripe();return p}
+    if(m.t==='stripe'){
+      if(uri(m)){var pb=link('paybtn','',function(){return uri(m)},function(){use();try{navigator.clipboard.writeText(bal.toFixed(2))}catch(e){}},true);
+        pb.innerHTML='<span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><span class="pt"></span><span class="pa">→</span>';
+        pb.querySelector('.pt').textContent=(es?'Pagar ':'Pay ')+money(bal);p.appendChild(pb);
+        var sec=el('div','secure');sec.textContent=es?'Pago seguro con Stripe · Tarjeta, Apple Pay, Google Pay o banco':'Secure checkout by Stripe · Card, Apple Pay, Google Pay or bank';p.appendChild(sec)}
+      var row=el('div','row');row.style.justifyContent='center';var cb=copyBtn(T.copyAmt,bal.toFixed(2));cb.className='btn ghost';row.appendChild(cb);p.appendChild(row);var sn=el('p');stripeNotes.push(sn);p.appendChild(sn);paintStripe();return p}
     if(pr.k==='fiat'){p.appendChild(kv(T.amount,money(bal)));p.appendChild(el('div','mono',m.v));var r2=el('div','row');r2.appendChild(copyBtn(m.t==='ach'?T.copy:T.copyAddr,m.v,use));r2.appendChild(copyBtn(T.copyAmt,bal.toFixed(2)));if(uri(m))r2.appendChild(link('btn p',(es?'Abrir ':'Open ')+pr.l,function(){return uri(m)},use,true));p.appendChild(r2);if(memo)p.appendChild(el('p','small',T.memo+': '+memo+'. '+T.memoHow));return p}
     var box=el('div');p.appendChild(box);
     function draw(amt,px){box.textContent='';var u=uri(m,amt);var q=qr(u||m.v);if(q)box.appendChild(q);

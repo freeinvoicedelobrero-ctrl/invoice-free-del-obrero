@@ -2157,14 +2157,19 @@ async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promi
     if(ms.length){
       /* compact: QR on the left, how to pay on the right, so the invoice fits on one page */
       const pl=payLink(d),qs=pl?104:0,tx=pl?M+qs+16:M,tw=W-M-tx;
-      const rows=ms.map(m=>{const pr=PRESETS[m.type]||{};const lk=pr.link?payURI(m,d,null):null;const a=pr.ach?achText(m).replace(/\n/g,' · '):lk?T2('Pay now','Pagar ahora'):payAddress(m,d);doc.setFontSize(8.5);return {lk,tl:doc.splitTextToSize(`${methodName(m,d)}${m.network?' ('+m.network+')':''}: ${a}`,tw)}});
-      const textH=14+12+rows.reduce((h,r)=>h+r.tl.length*10+2,0)+(pl?24:0);
+      const rows=ms.filter(m=>!(pl&&m.type==='stripe')).map(m=>{const pr=PRESETS[m.type]||{};const lk=pr.link?payURI(m,d,null):null;const a=pr.ach?achText(m).replace(/\n/g,' · '):lk?T2('Pay now','Pagar ahora'):payAddress(m,d);doc.setFontSize(8.5);return {lk,tl:doc.splitTextToSize(`${methodName(m,d)}${m.network?' ('+m.network+')':''}: ${a}`,tw)}});
+      const textH=14+12+rows.reduce((h,r)=>h+r.tl.length*10+2,0)+(pl?40:0);
       need(Math.max(qs+8,textH));const y0=y;
       if(pl){doc.setDrawColor(200);doc.setLineWidth(0.5);doc.rect(M,y0-10,qs,qs);drawQR(doc,pl,M+4,y0-6,qs-8,'L')}
       doc.setFont('helvetica','bold');doc.setFontSize(10.5);doc.text(pl?T2('Scan to pay','Escanea para pagar')+'  ·  '+money(c.balance):T2('Pay with','Pagar con'),tx,y0);let ty=y0+13;
       doc.setFontSize(8.5);const mref=T2('Memo: ','Referencia: ')+payRef(d);doc.text(mref,tx,ty);doc.setFont('helvetica','normal');doc.setTextColor(90);doc.text(T2('  (write it in your payment note)','  (escríbela en la nota de tu pago)'),tx+doc.getTextWidth(mref)+4,ty);doc.setTextColor(0);ty+=12;
       rows.forEach(r=>{if(r.lk){doc.setTextColor(0,0,200);doc.text(r.tl,tx,ty);doc.link(tx,ty-8,tw,r.tl.length*10,{url:r.lk});doc.setTextColor(0)}else doc.text(r.tl,tx,ty);ty+=r.tl.length*10+2});
-      if(pl){doc.setFontSize(7.5);doc.setTextColor(110);doc.text(doc.splitTextToSize(T2('Card, bank or crypto. Crypto amounts are calculated when you pay.','Tarjeta, banco o cripto. El monto en cripto se calcula al momento de pagar.'),tw),tx,ty+4);doc.setTextColor(0);ty+=16}
+      if(pl){/* a real button: rounded, blue, the amount on it, and the whole button is the link */
+        const lab=T2('Pay ','Pagar ')+money(c.balance)+T2(' online',' en línea');doc.setFont('helvetica','bold');doc.setFontSize(10.5);const bw=Math.min(tw,Math.max(190,doc.getTextWidth(lab)+56)),bh=24,by=ty+2;
+        doc.setFillColor(77,107,255);doc.roundedRect(tx,by,bw,bh,12,12,'F');
+        doc.setFillColor(255,255,255);doc.roundedRect(tx+7,by+6,14,12,3,3,'F');doc.setFillColor(77,107,255);doc.circle(tx+14,by+12,1.6,'F'); /* little card icon */
+        doc.setTextColor(255,255,255);doc.text(lab,tx+28,by+15.5);doc.text('>',tx+bw-14,by+15.5);doc.link(tx,by,bw,bh,{url:pl});
+        doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(110);doc.text(T2('Card, bank or crypto. Crypto amounts are calculated when you pay.','Tarjeta, banco o cripto. El monto en cripto se calcula al momento de pagar.'),tx,by+bh+10,{maxWidth:tw});doc.setTextColor(0);ty=by+bh+14}
       y=Math.max(ty,y0-10+qs)+14;
       doc.setFontSize(10);
     }
