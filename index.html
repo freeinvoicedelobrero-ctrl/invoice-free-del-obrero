@@ -1840,7 +1840,10 @@ function payData(d){
   const ms=enabledMethods().filter(m=>PRESETS[m.type]?.ach||(payAddress(m,d)||'').trim()).sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)).map(m=>{
     const pr=PRESETS[m.type]||{};const v=pr.ach?achText(m):m.type==='stripe'?(m.address||'').trim().replace(/[?#].*$/,''):(payAddress(m,d)||'').trim();
     const nm=(m.name||'').trim();const row=[m.type,nm&&nm!==pr.label?nm:'',v];if(m.network)row.push(m.network);return row});
-  const o={v:1,s:(S.profile.company||'').trim(),n:String(d.number),mm:payRef(d),b:r2(Math.max(0,c.balance)).toFixed(2),cur:ccy(),m:ms,l:docLang(d)};if(photosShared(d)){o.ph=d.photoTok;if(d.photoEK)o.phk=d.photoEK}if(pushCh())o.pn=pushCh();
+  const o={v:1,s:(S.profile.company||'').trim(),n:String(d.number),mm:payRef(d),b:r2(Math.max(0,c.balance)).toFixed(2),cur:ccy(),m:ms,l:docLang(d)};
+  /* what the customer is paying for (shown like an order summary). It travels encrypted inside the link. */
+  {let it=(d.items||[]).slice(0,25).map(i=>[String(i.desc||'').slice(0,60),+i.qty||0,String(i.unit||'').slice(0,8),r2((+i.qty||0)*(+i.rate||0))]);while(it.length&&JSON.stringify(it).length>1800)it.pop();
+   if(it.length){o.it=it;o.tt=r2(c.total).toFixed(2);if(c.paid>0.005)o.pd=r2(c.paid).toFixed(2);if(c.disc)o.dc=r2(c.disc).toFixed(2);if(c.tax)o.tx=r2(c.tax).toFixed(2);o.dd=c.due;if(d.items.length>it.length)o.im=d.items.length-it.length}}if(photosShared(d)){o.ph=d.photoTok;if(d.photoEK)o.phk=d.photoEK}if(pushCh())o.pn=pushCh();
   const ph=(S.profile.phone||'').replace(/[^\d+]/g,'');if(ph)o.p=ph;
   /* the customer's own contact, to prefill where the receipt goes */
   const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
