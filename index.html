@@ -1123,12 +1123,12 @@ function previewHTML(d){
 /* ---------- send pane ---------- */
 function defaultMsg(d){
   const c=calc(d),p=S.profile,isEst=d.kind==='estimate',cl=S.clients[d.clientId]||{};
-  if(docLang(d)==='es'){const hi=cl.name?`Hola ${cl.name},`:'Hola,';const sig=`${p.company||''}${p.phone?'\n'+p.phone:''}`;
+  if(docLang(d)==='es'){const hi=cl.name?`Hola ${cl.name},`:'Hola,';const sig=`${p.company||''}${p.phone?'\n'+fmtPhone(p.phone):''}`;
     return isEst?`${hi}\n\nTe envío el presupuesto EST ${d.number} por ${money(c.total)}.${photosShared(d)?'\n\nFotos: '+photosLink(d):''}\n\nGracias,\n${sig}`
     :`${hi}\n\nTe envío la factura #${d.number} por ${money(c.total)}. Saldo pendiente: ${money(c.balance)}, vence el ${dateIn(c.due,'es')}.${payLink(d)?'\n\nPaga aquí: '+payLink(d):''}${photosShared(d)?'\n\nFotos del trabajo: '+photosLink(d):''}${d.payInstr?'\n\nPago: '+d.payInstr:''}\n\nGracias por tu preferencia,\n${sig}`}
   const hi=cl.name?`Hi ${cl.name},`:'Hi,';
-  return isEst?`${hi}\n\nAttached is estimate EST ${d.number} for ${money(c.total)}.${photosShared(d)?'\n\nPhotos: '+photosLink(d):''}\n\nThank you,\n${p.company||''}${p.phone?'\n'+p.phone:''}`
-  :`${hi}\n\nAttached is invoice #${d.number} for ${money(c.total)}. Balance due: ${money(c.balance)} by ${enDate(c.due)}.${payLink(d)?'\n\nPay here: '+payLink(d):''}${photosShared(d)?'\n\nJob photos: '+photosLink(d):''}${d.payInstr?'\n\nPayment: '+d.payInstr:''}\n\nThank you for your business,\n${p.company||''}${p.phone?'\n'+p.phone:''}`;
+  return isEst?`${hi}\n\nAttached is estimate EST ${d.number} for ${money(c.total)}.${photosShared(d)?'\n\nPhotos: '+photosLink(d):''}\n\nThank you,\n${p.company||''}${p.phone?'\n'+fmtPhone(p.phone):''}`
+  :`${hi}\n\nAttached is invoice #${d.number} for ${money(c.total)}. Balance due: ${money(c.balance)} by ${enDate(c.due)}.${payLink(d)?'\n\nPay here: '+payLink(d):''}${photosShared(d)?'\n\nJob photos: '+photosLink(d):''}${d.payInstr?'\n\nPayment: '+d.payInstr:''}\n\nThank you for your business,\n${p.company||''}${p.phone?'\n'+fmtPhone(p.phone):''}`;
 }
 let smMode='invoice';
 const enDate=iso=>{try{return new Date(iso+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}catch(e){return iso}};
@@ -1136,9 +1136,9 @@ function reminderMsg(d){
   const c=calc(d),p=S.profile,cl=S.clients[d.clientId]||{};
   const n=daysBetween(todayISO(),c.due);
   if(docLang(d)==='es'){const cu=dateIn(c.due,'es');const when=n<0?`venció el ${cu} (hace ${-n} día${-n===1?'':'s'})`:n===0?'vence hoy':`vence el ${cu}`;
-    return `${cl.name?'Hola '+cl.name+',':'Hola,'}\n\nTe recuerdo amablemente que la factura #${d.number} por ${money(c.total)} ${when}. Saldo pendiente: ${money(c.balance)}.${payLink(d)?'\n\nPaga aquí: '+payLink(d):''}${d.payInstr?'\n\nPago: '+d.payInstr:''}\n\nSi ya hiciste el pago, muchas gracias y no hagas caso de este mensaje.\n\n${p.company||''}${p.phone?'\n'+p.phone:''}`}
+    return `${cl.name?'Hola '+cl.name+',':'Hola,'}\n\nTe recuerdo amablemente que la factura #${d.number} por ${money(c.total)} ${when}. Saldo pendiente: ${money(c.balance)}.${payLink(d)?'\n\nPaga aquí: '+payLink(d):''}${d.payInstr?'\n\nPago: '+d.payInstr:''}\n\nSi ya hiciste el pago, muchas gracias y no hagas caso de este mensaje.\n\n${p.company||''}${p.phone?'\n'+fmtPhone(p.phone):''}`}
   const when=n<0?`was due on ${enDate(c.due)} (${-n} day${-n===1?'':'s'} ago)`:n===0?'is due today':`is due on ${enDate(c.due)}`;
-  return `${cl.name?'Hi '+cl.name+',':'Hi,'}\n\nThis is a friendly reminder that invoice #${d.number} for ${money(c.total)} ${when}. Balance due: ${money(c.balance)}.${payLink(d)?'\n\nPay here: '+payLink(d):''}${d.payInstr?'\n\nPayment: '+d.payInstr:''}\n\nIf you already sent the payment, thank you and please disregard this message.\n\n${p.company||''}${p.phone?'\n'+p.phone:''}`;
+  return `${cl.name?'Hi '+cl.name+',':'Hi,'}\n\nThis is a friendly reminder that invoice #${d.number} for ${money(c.total)} ${when}. Balance due: ${money(c.balance)}.${payLink(d)?'\n\nPay here: '+payLink(d):''}${d.payInstr?'\n\nPayment: '+d.payInstr:''}\n\nIf you already sent the payment, thank you and please disregard this message.\n\n${p.company||''}${p.phone?'\n'+fmtPhone(p.phone):''}`;
 }
 function sendPane(){
   const d=D,cl=S.clients[d.clientId]||{},isEst=d.kind==='estimate';
@@ -1408,8 +1408,8 @@ async function buildStatementPDF(id){
   const hdr=[...(p.address||'').split('\n'),[fmtPhone(p.phone),p.email].filter(Boolean).join('  ·  '),p.license?T2('License # ','Licencia # ')+p.license:''].map(x=>(x||'').trim()).filter(Boolean);
   const hH=Math.max(100,60+hdr.length*13+10);
   doc.setFillColor(0,0,0);doc.rect(0,0,W,hH,'F');let tx=M;
-  if(p.logo&&(p.logoPlace||'header')!=='watermark'){try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=p.logo});const bs=Math.min(hH-36,84),sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;
-    doc.setFillColor(255,255,255);doc.roundedRect(M-4,(hH-bs)/2-4,bs+8,bs+8,6,6,'F');doc.addImage(p.logo,/png/i.test(p.logo.slice(0,30))?'PNG':'JPEG',M+(bs-w)/2,(hH-bs)/2+(bs-h)/2,w,h);tx=M+bs+20}catch(e){}}
+  if(p.logo&&(p.logoPlace||'header')!=='watermark'){try{const LG=await pdfLogo();const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=LG});const bs=Math.min(hH-36,84),sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;
+    doc.setFillColor(255,255,255);doc.roundedRect(M-4,(hH-bs)/2-4,bs+8,bs+8,6,6,'F');doc.addImage(LG,/png/i.test(LG.slice(0,30))?'PNG':'JPEG',M+(bs-w)/2,(hH-bs)/2+(bs-h)/2,w,h);tx=M+bs+20}catch(e){}}
   doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(p.company||'',tx,44);
   doc.setFont('helvetica','normal');doc.setFontSize(9);if(hdr.length)doc.text(hdr,tx,60,{lineHeightFactor:1.2});
   doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(T2('STATEMENT','ESTADO DE CUENTA'),W-M,44,{align:'right'});
@@ -2112,6 +2112,14 @@ function docText(d){
   if(d.payInstr)s+=`\n\n${T2('Payment instructions','Instrucciones de pago')}:\n${d.payInstr}`;
   return s;
 }
+/* PDFs carry a small copy of the logo (about 400 px). A phone photo used as logo made every PDF weigh 3 MB, too heavy for texts. */
+let pdfLogoCache={src:'',out:''};
+async function pdfLogo(){const src=S.profile.logo||'';if(!src)return '';if(pdfLogoCache.src===src)return pdfLogoCache.out;
+  let out=src;try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src});const mx=400,sc=Math.min(1,mx/Math.max(im.width,im.height));
+    if(sc<1||src.length>150000){const cv=document.createElement('canvas');cv.width=Math.max(1,Math.round(im.width*sc));cv.height=Math.max(1,Math.round(im.height*sc));const g=cv.getContext('2d');
+      const png=/^data:image\/png/i.test(src);if(!png){g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height)}g.drawImage(im,0,0,cv.width,cv.height);
+      const c2=png?cv.toDataURL('image/png'):cv.toDataURL('image/jpeg',0.85);if(c2.length<src.length)out=c2}}catch(e){}
+  pdfLogoCache={src,out};return out}
 function drawQR(doc,text,x,y,size,lvl){if(!window.qrcode||!text)return;try{const q=qrcode(0,lvl||'M');q.addData(text);q.make();const n=q.getModuleCount(),cell=size/n;doc.setFillColor(0,0,0);for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))doc.rect(x+c*cell,y+r*cell,cell+0.15,cell+0.15,'F')}catch(e){}}
 /* the PDF waits a moment for the Bitcoin seal (an edit or a fresh save may still be sealing), so the seal is printed on the copy you send */
 async function waitSeal(d,ms){const end=Date.now()+ms;while(Date.now()<end){const r=S.docs[d.id];if(!r||r.kind==='estimate'||sealOk(r))return;if(!sealBusy[r.id]){try{await sealDoc(r,true)}catch(e){}if(sealOk(r)||sealOff)return}await new Promise(z=>setTimeout(z,300))}}
@@ -2125,8 +2133,8 @@ async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promi
   doc.setFillColor(0,0,0);doc.rect(0,0,W,hH,'F');
   let tx=M;
   const lp=p.logoPlace||'header';
-  if(p.logo&&lp!=='watermark'){try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=p.logo});const bs=Math.min(hH-36,84),sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;
-    doc.setFillColor(255,255,255);doc.roundedRect(M-4,(hH-bs)/2-4,bs+8,bs+8,6,6,'F');doc.addImage(p.logo,/png/i.test(p.logo.slice(0,30))?'PNG':'JPEG',M+(bs-w)/2,(hH-bs)/2+(bs-h)/2,w,h);tx=M+bs+20}catch(e){}}
+  if(p.logo&&lp!=='watermark'){try{const LG=await pdfLogo();const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=LG});const bs=Math.min(hH-36,84),sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;
+    doc.setFillColor(255,255,255);doc.roundedRect(M-4,(hH-bs)/2-4,bs+8,bs+8,6,6,'F');doc.addImage(LG,/png/i.test(LG.slice(0,30))?'PNG':'JPEG',M+(bs-w)/2,(hH-bs)/2+(bs-h)/2,w,h);tx=M+bs+20}catch(e){}}
   doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(p.company||'',tx,44);
   doc.setFont('helvetica','normal');doc.setFontSize(9);
   if(hdr.length)doc.text(hdr,tx,60,{lineHeightFactor:1.2});
@@ -2198,8 +2206,8 @@ async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promi
       k++;
     }
   }
-  if(p.logo&&lp!=='header'){try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=p.logo});const bs=360,sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;const np=doc.getNumberOfPages();
-    for(let i=1;i<=np;i++){doc.setPage(i);doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:0.07}));doc.addImage(p.logo,/png/i.test(p.logo.slice(0,30))?'PNG':'JPEG',(W-w)/2,(H-h)/2+40,w,h);doc.restoreGraphicsState()}}catch(e){}}
+  if(p.logo&&lp!=='header'){try{const LG=await pdfLogo();const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=LG});const bs=360,sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;const np=doc.getNumberOfPages();
+    for(let i=1;i<=np;i++){doc.setPage(i);doc.saveGraphicsState();doc.setGState(new doc.GState({opacity:0.07}));doc.addImage(LG,/png/i.test(LG.slice(0,30))?'PNG':'JPEG',(W-w)/2,(H-h)/2+40,w,h);doc.restoreGraphicsState()}}catch(e){}}
   const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(140);doc.text(T2('Made with','Hecho con')+' Invoice Free del Obrero',W/2,H-20,{align:'center'})}
   return doc;
 }
