@@ -1200,7 +1200,7 @@ function saveDocFromEditor(){
 function safeImg(u){return typeof u==='string'&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(u)?u:''}
 function fmtPhone(v){v=String(v||'').trim();const g=v.replace(/\D/g,'');if(g.length===10&&!/^\+/.test(v))return `(${g.slice(0,3)}) ${g.slice(3,6)}-${g.slice(6)}`;if(g.length===11&&g[0]==='1')return `+1 (${g.slice(1,4)}) ${g.slice(4,7)}-${g.slice(7)}`;return v}
 const NOTES_BOTH='Thank you for your business. / Gracias por su preferencia.';
-function notesOut(d){const n=String(d.notes||'');return n.trim()===NOTES_BOTH?(docLang(d)==='es'?'Gracias por su preferencia.':'Thank you for your business.'):n}
+function notesOut(d){const n=String(d.notes||'').replace(/[ \t]+\n/g,'\n').replace(/\n{3,}/g,'\n\n').trim(); /* empty lines at the end used to push the signature to a 2nd page */return n===NOTES_BOTH?(docLang(d)==='es'?'Gracias por su preferencia.':'Thank you for your business.'):n}
 function methodName(m,d){const pr=PRESETS[m.type]||{};const nm=(m.name||'').trim();if(m.type==='stripe'&&(!nm||/^Stripe \((tarjeta|card) \/ (ACH|bank)\)$/i.test(nm)))return docLang(d)==='es'?'Tarjeta o banco':'Card or bank';return nm||pr.label||m.type}
 async function docHash(d){const c=calc(d);const core=JSON.stringify({n:d.number,k:d.kind,cl:d.clientId,j:d.jobId,items:(d.items||[]).map(i=>[i.desc,+i.qty,i.unit||'',+i.rate]),disc:[d.discountType,+d.discountValue],tax:+d.taxRate,total:c.total.toFixed(2),notes:d.notes||'',terms:d.contractTerms||''});const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(core));return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('')}
 const SIGCHK={};let SIG=null;/* {mode:'client'|'me', id} */
@@ -2169,16 +2169,16 @@ async function buildPDF(d){try{await ensurePayShort(d)}catch(e){}try{await Promi
       doc.setFontSize(10);
     }
   }
-  if(d.notes){doc.setFontSize(9);const tl=doc.splitTextToSize(notesOut(d),W-2*M);need(16+tl.length*11);doc.setFont('helvetica','bold');doc.text(T2('Notes','Notas'),M,y);y+=12;doc.setFont('helvetica','normal');doc.text(tl,M,y);y+=tl.length*11}
+  if(notesOut(d)){doc.setFontSize(9);const tl=doc.splitTextToSize(notesOut(d),W-2*M);need(16+tl.length*11);doc.setFont('helvetica','bold');doc.text(T2('Notes','Notas'),M,y);y+=12;doc.setFont('helvetica','normal');doc.text(tl,M,y);y+=tl.length*11}
   {const ct=d.contractTerms!==undefined?d.contractTerms:(p.contractTerms||'');
    if(ct){y+=10;doc.setFontSize(9);const tl=doc.splitTextToSize(ct,W-2*M);need(20+Math.min(tl.length,40)*11);doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(T2('Terms & Conditions','Términos y condiciones'),M,y);y+=13;doc.setFont('helvetica','normal');doc.setFontSize(8.5);for(const ln of tl){need(11);doc.text(ln,M,y);y+=11}}
-   const sg=d.sig;y+=12;need(112);doc.setFontSize(8.5);doc.setFont('helvetica','normal');
+   const sg=d.sig;const tight=H-50-y<124&&H-50-y>=98; /* almost fits: use a shorter signature box so the invoice stays on one page */y+=tight?6:12;need(tight?92:112);doc.setFontSize(8.5);doc.setFont('helvetica','normal');
    doc.text(doc.splitTextToSize(dl==='es'?`Al firmar abajo, el cliente acepta el trabajo, el precio y los términos de ${isEst?'este presupuesto':'esta factura'} y autoriza a ${p.company||'el contratista'} a comenzar.`:`By signing below, the customer accepts the work, price and terms described in this ${isEst?'estimate':'invoice'} and authorizes ${p.company||'the contractor'} to proceed.`,W-2*M),M,y);y+=18;
-   const cw=(W-2*M-30)/2,boxH=46;
+   const cw=(W-2*M-30)/2,boxH=tight?32:46;
    const col=(x,label,img,name,date)=>{if(img){try{doc.addImage(img,'PNG',x,y,Math.min(cw,180),boxH)}catch(e){}}doc.setDrawColor(0);doc.line(x,y+boxH+4,x+cw,y+boxH+4);doc.setFontSize(7.5);doc.setTextColor(110);doc.text(label,x,y+boxH+14);doc.setTextColor(0);doc.setFontSize(9);doc.text(name||T2('Printed name: ','Nombre: ')+'______________________',x,y+boxH+26);doc.text(date?(T2('Date: ','Fecha: ')+date):T2('Date: ','Fecha: ')+'____________',x,y+boxH+38)};
    col(M,((S.profile.sellerLabel||'').trim()||T2('Seller','Vendedor')).toUpperCase(),p.sig,p.sigName||p.company||'',p.sig?(sg?new Date(sg.at).toLocaleDateString(loc):dateIn(d.date,dl)):'');
    col(M+cw+30,T2('CUSTOMER SIGNATURE','FIRMA DEL CLIENTE'),sg&&sg.img,sg?sg.name:'',sg?new Date(sg.at).toLocaleString(loc,{dateStyle:'medium',timeStyle:'short'}):'');
-   y+=boxH+48;if(sg){doc.setFontSize(7);doc.setTextColor(130);doc.text(T2('Signed electronically on ','Firmado electrónicamente el ')+new Date(sg.at).toISOString()+T2(' · Document ID ',' · ID del documento ')+sg.hash+(sg.seal&&sg.seal.txid?T2(' · Sealed on Bitcoin SV tx ',' · Sellado en Bitcoin SV tx ')+sg.seal.txid.slice(0,16):''),M,y);doc.setTextColor(0);y+=12}}
+   y+=boxH+(tight?42:48);if(sg){doc.setFontSize(7);doc.setTextColor(130);doc.text(T2('Signed electronically on ','Firmado electrónicamente el ')+new Date(sg.at).toISOString()+T2(' · Document ID ',' · ID del documento ')+sg.hash+(sg.seal&&sg.seal.txid?T2(' · Sealed on Bitcoin SV tx ',' · Sellado en Bitcoin SV tx ')+sg.seal.txid.slice(0,16):''),M,y);doc.setTextColor(0);y+=12}}
   if(d.includePhotos!==false&&(d.photos||[]).length){
     doc.addPage();doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(T2('Job photos','Fotos del trabajo'),M,M);if(photosShared(d)){doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(0,0,200);const pt=T2('See them in full size online','Verlas en tamaño completo en línea');doc.text(pt,W-M,M,{align:'right'});doc.link(W-M-doc.getTextWidth(pt),M-9,doc.getTextWidth(pt),12,{url:photosLink(d)});doc.setTextColor(0)}
     const cw=(W-2*M-20)/3,ch=cw;let k=0;
