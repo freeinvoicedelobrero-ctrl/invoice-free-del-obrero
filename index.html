@@ -587,7 +587,7 @@ function vMore(){
   ${sec(t('secWorkflow'),it('jobs',t('jobs')))}
   ${sec(t('secCashflow'),it('walletOpen',t('wallet'),esc(t('walletHeader'))))}
   ${sec(t('secItems'),it('recurOpen',rt('Facturas recurrentes','Recurring invoices'))+it('savedItems',t('savedItems'))+it('expensesOpen',t('expenses'),expMonth?t('thisMonth')+': '+money(expMonth):''))}
-  ${sec(t('secInsights'),it('reports',t('reports'))+it('aiOpen',rt('🤖 Usar con tu asistente de IA','🤖 Use with your AI assistant'),rt('Dicta el trabajo y te arma la factura','Describe the job, get the invoice ready')))}
+  ${sec(t('secInsights'),it('moneyOpen',rt('💵 Mi dinero','💵 My money'),rt('Cuánto ganas de verdad, por trabajo','What you really earn, by job'))+it('reports',t('reports'))+it('aiOpen',rt('🤖 Usar con tu asistente de IA','🤖 Use with your AI assistant'),rt('Dicta el trabajo y te arma la factura','Describe the job, get the invoice ready')))}
   ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
   ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about'))+it('legalOpen',rt('Términos y privacidad','Terms & privacy'),rt('Reportar abuso','Report abuse')))}
   </div>
@@ -702,7 +702,7 @@ function payURI(m,d,amt){
     case 'ltc':return `litecoin:${a}${amt?`?amount=${amt}`:''}`;
     case 'sol':return `solana:${a}${amt?`?amount=${amt}`:''}`;
     case 'bsv':case 'hype':case 'arrr':return a;
-    case 'stripe':{if(!/^https:\/\/buy\.stripe\.com\//.test(a))return null;return a.replace(/[?#].*$/,'')+'?client_reference_id='+n}
+    case 'stripe':{if(!/^https:\/\/buy\.stripe\.com\//.test(a))return null;const cents=Math.round(Math.max(0,calc(d).balance)*100);return a.replace(/[?#].*$/,'')+'?client_reference_id='+n+(ccy()==='USD'&&cents>0?'&prefilled_amount='+cents:'')}
     case 'cashapp':{const tag=a.replace(/^\$/,'');return `https://cash.app/$${tag}${amt?'/'+amt:''}`}
     case 'venmo':return `https://venmo.com/u/${a.replace(/^@/,'')}`;
     case 'upi':return `upi://pay?pa=${encodeURIComponent(a)}&pn=${encodeURIComponent(S.profile.company||'')}&tn=${n}${amt?'&am='+amt+'&cu='+ccy():''}`;
@@ -1312,6 +1312,7 @@ function clientDetail(id){return{live:true,render(){
   const chips=[['all','all'],['unpaid','unpaid'],['overdue','overdue'],['paid','paid'],['est','estimates']];
   return sheetHead(c.name,{right:`<button class="textbtn" data-act="editClient" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
   <div class="cards" style="margin-top:14px"><div class="card"><span class="lbl">${t('invoiced')}</span><span class="val num">${money(tt.inv)}</span></div><div class="card good"><span class="lbl">${t('totalPaid')}</span><span class="val num">${money(tt.paid)}</span></div><div class="card ${tt.owed>0?'bad':''}"><span class="lbl">${t('owes')}</span><span class="val num">${money(tt.owed)}</span></div><div class="card"><span class="lbl">${t('openJobs')}</span><span class="val num">${jobsOpen}</span></div></div>
+  ${invoicesAll().some(d=>d.clientId===id)?`<button class="btn" style="width:100%;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center" data-act="stmtOpen" data-id="${id}"><span>📄 ${rt('Estado de cuenta','Statement')}</span><span class="small" style="opacity:.8">${tt.owed>0.005?rt('Cobrar ','Collect ')+money(tt.owed):rt('Al corriente ✓','All paid ✓')} ›</span></button>`:''}
   <div class="group">${c.mobile?`<div class="kv"><span>${t('mobile')}</span><span>${esc(c.mobile)}</span></div>`:''}${(c.emails||[]).filter(Boolean).map(e=>`<div class="kv"><span>${t('email')}</span><span>${esc(e)}</span></div>`).join('')}${c.address?`<div class="kv"><span>${t('address')}</span><span style="white-space:pre-wrap">${esc(c.address)}</span></div>`:''}</div>
   <div class="btns"><button class="btn primary" data-act="newInvoiceFor" data-id="${id}">${t('newInvoice')}</button><button class="btn" data-act="newEstimateFor" data-id="${id}">${t('newEstimate')}</button></div>
   <input class="search" id="cq" type="search" placeholder="${t('search')}" value="${esc(clientQuery)}">
@@ -1319,6 +1320,129 @@ function clientDetail(id){return{live:true,render(){
   <label class="check"><input type="checkbox" data-act="groupJob" ${groupJob?'checked':''}> ${t('groupByJob')}</label>
   ${ds.length?listHTML:`<div class="empty">${t('noData')}</div>`}</div>`;
 }}}
+
+/* ---------- My money: one screen with what came in, what went out and what is left, per month and per job ---------- */
+let moneyRange='month';
+function moneyData(range){
+  const today=todayISO(),y=today.slice(0,4),m=today.slice(0,7);
+  const lm=(()=>{const d=new Date(today+'T12:00:00');d.setDate(1);d.setMonth(d.getMonth()-1);return isoOf(d).slice(0,7)})();
+  const inR=iso=>{iso=String(iso||'');return range==='month'?iso.slice(0,7)===m:range==='last'?iso.slice(0,7)===lm:iso.slice(0,4)===y};
+  let inn=0;const pays=[];invoicesAll().forEach(d=>(d.payments||[]).forEach(p=>{if(inR(p.date)){inn+=+p.amount||0;pays.push({d,p})}}));
+  const exps=Object.values(S.expenses||{}).filter(e=>inR(e.date));const out=exps.reduce((s,e)=>s+(+e.amount||0),0);
+  const owed=invoicesAll().reduce((s,d)=>s+Math.max(0,calc(d).balance),0);
+  /* per job, since the job started (jobs cross months) */
+  const jobs={};const J=k=>jobs[k]=jobs[k]||{inn:0,out:0,last:''};
+  invoicesAll().forEach(d=>{if(!d.jobId)return;(d.payments||[]).forEach(p=>{const j=J(d.jobId);j.inn+=+p.amount||0;if((p.date||'')>j.last)j.last=p.date})});
+  Object.values(S.expenses||{}).forEach(e=>{if(!e.jobId)return;const j=J(e.jobId);j.out+=+e.amount||0;if((e.date||'')>j.last)j.last=e.date});
+  const jobRows=Object.entries(jobs).filter(([k])=>S.jobs[k]).map(([k,v])=>({id:k,name:S.jobs[k].name,client:clientName(S.jobs[k].clientId),inn:r2(v.inn),out:r2(v.out),net:r2(v.inn-v.out),last:v.last})).sort((a,b)=>b.last.localeCompare(a.last));
+  /* paid to crews / subs this year, by name (what a 1099 asks for) */
+  const crews={};Object.values(S.expenses||{}).filter(e=>e.category==='crew'&&String(e.date||'').slice(0,4)===y).forEach(e=>{const k=(e.vendor||'').trim()||rt('Sin nombre','No name');crews[k]=(crews[k]||0)+(+e.amount||0)});
+  return {inn:r2(inn),out:r2(out),net:r2(inn-out),owed:r2(owed),jobRows,crews:Object.entries(crews).sort((a,b)=>b[1]-a[1]),pays,exps,year:y};
+}
+function moneySheet(){return{live:true,render(){
+  const md=moneyData(moneyRange);const R=[['month',['Este mes','This month']],['last',['Mes pasado','Last month']],['year',['Este año','This year']]];
+  return sheetHead(rt('Mi dinero','My money'),{close:true})+`<div class="wrap sheet-b">
+  <div class="chips" style="margin-top:12px">${R.map(([k,l])=>`<button class="chip" data-act="moneyRange" data-v="${k}" aria-pressed="${moneyRange===k}">${rt(l[0],l[1])}</button>`).join('')}</div>
+  <div class="group">
+    <div class="kv"><span>${rt('Cobrado','Collected')}</span><span class="num green">${money(md.inn)}</span></div>
+    <div class="kv"><span>${rt('Gastado','Spent')}</span><span class="num">− ${money(md.out)}</span></div>
+    <div class="kv" style="font-size:1.2em"><b>${md.net>=0?rt('Ganaste','You made'):rt('Perdiste','You lost')}</b><b class="num ${md.net>=0?'green':'red'}">${money(Math.abs(md.net))}</b></div>
+    <button class="kv" data-act="moneyOwed" style="width:100%;background:none;border:0;color:inherit;font:inherit;cursor:pointer;text-align:left"><span>${rt('Me deben (todo)','Owed to you (all)')}</span><span class="num ${md.owed>0.005?'red':''}">${money(md.owed)} ›</span></button>
+  </div>
+  <div class="btns"><button class="btn primary" data-act="newExpense">${rt('+ Gasto','+ Expense')}</button><button class="btn" data-act="moneyTax">📤 ${rt('Para impuestos','For taxes')}</button></div>
+  <div class="small" style="margin:14px 0 6px;opacity:.8">${rt('Ganancia por trabajo (desde que empezó)','Profit by job (since it started)')}</div>
+  ${md.jobRows.length?`<div class="list">${md.jobRows.slice(0,30).map(r=>`<div class="item"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline"><div style="min-width:0"><div style="font-weight:600">${esc(r.name)}</div><div class="small">${esc(r.client)} · ${rt('cobré','in')} ${money(r.inn)} · ${rt('gasté','out')} ${money(r.out)}</div></div><b class="num ${r.net>=0?'green':'red'}">${r.net>=0?'+':'−'}${money(Math.abs(r.net))}</b></div></div>`).join('')}</div>`
+   :`<div class="empty small">${rt('Para ver la ganancia de cada obra, liga tus facturas y tus gastos a un trabajo.','To see each job’s profit, link your invoices and expenses to a job.')}</div>`}
+  ${md.crews.length?`<div class="small" style="margin:14px 0 6px;opacity:.8">${rt('Pagado a cuadrillas en ','Paid to crews in ')}${md.year} (${rt('para 1099','for 1099s')})</div><div class="group">${md.crews.map(([n,v])=>`<div class="kv"><span>${esc(n)}</span><span class="num">${money(v)}</span></div>`).join('')}</div>`:''}
+  </div>`;
+}}}
+function moneyTaxCsv(){const y=todayISO().slice(0,4),rows=[];
+  invoicesAll().forEach(d=>(d.payments||[]).forEach(p=>{if(String(p.date||'').slice(0,4)===y){const j=S.jobs[d.jobId];rows.push([p.date,rt('Ingreso','Income'),rt('Cobro de factura','Invoice payment'),clientName(d.clientId),'#'+d.number,j?j.name:'',p.method||'',r2(+p.amount||0).toFixed(2)])}}));
+  Object.values(S.expenses||{}).forEach(e=>{if(String(e.date||'').slice(0,4)===y){const j=S.jobs[e.jobId];rows.push([e.date,rt('Gasto','Expense'),catLabel(e.category),e.vendor||'','',j?j.name:'','',(-r2(+e.amount||0)).toFixed(2)])}});
+  rows.sort((a,b)=>String(a[0]).localeCompare(String(b[0])));
+  const head=[rt('Fecha','Date'),rt('Tipo','Type'),rt('Categoría','Category'),rt('Cliente / Proveedor','Client / Vendor'),rt('Factura','Invoice'),rt('Trabajo','Job'),rt('Método','Method'),rt('Cantidad','Amount')];
+  const tot={};rows.forEach(r=>{const k=r[1]+' · '+r[2];tot[k]=(tot[k]||0)+(+r[7])});
+  const crews=moneyData('year').crews;
+  const out=[[rt('Resumen ','Summary ')+y],...Object.entries(tot).map(([k,v])=>[k,'','','','','','',r2(v).toFixed(2)]),[],[rt('Pagado a cuadrillas (para 1099)','Paid to crews (for 1099)')],...crews.map(([n,v])=>[n,'','','','','','',r2(v).toFixed(2)]),[],head,...rows];
+  downloadBlob((lang==='es'?'impuestos-':'taxes-')+y+'.csv',new Blob(['﻿'+out.map(r=>r.map(csvCell).join(',')).join('\n')],{type:'text/csv'}));
+  toast(rt('✓ Archivo listo para tu contador','✓ File ready for your accountant'))}
+
+/* ---------- statement (estado de cuenta): every invoice of one client, what is paid and what is still owed ---------- */
+let stmtRange='90';
+function stmtData(id,range){
+  const all=invoicesAll().filter(d=>d.clientId===id).sort((a,b)=>(a.date||'').localeCompare(b.date||'')||(+a.number||0)-(+b.number||0));
+  const today=todayISO(),from=range==='all'?'':range==='year'?today.slice(0,4)+'-01-01':addDays(today,-(+range||90));
+  const inR=d=>!from||(d.date||'')>=from;
+  const docs=all.filter(inR),before=all.filter(d=>!inR(d));
+  const opening=r2(before.reduce((s,d)=>s+Math.max(0,calc(d).balance),0));
+  const invoiced=r2(docs.reduce((s,d)=>s+calc(d).total,0)),paid=r2(docs.reduce((s,d)=>s+calc(d).paid,0));
+  const unpaid=all.filter(d=>calc(d).balance>0.005);
+  const due=r2(unpaid.reduce((s,d)=>s+calc(d).balance,0));
+  const age=[0,0,0,0,0];unpaid.forEach(d=>{const c=calc(d),late=daysBetween(c.due,today);age[late<=0?0:late<=30?1:late<=60?2:late<=90?3:4]+=c.balance});
+  return {docs,from,today,opening,invoiced,paid,due,unpaid,age:age.map(r2)};
+}
+const STMT_RANGES=[['90',['90 días','90 days']],['year',['Este año','This year']],['all',['Todo','All']]];
+function stmtSheet(id){return{live:true,render(){
+  const c=S.clients[id];if(!c)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
+  const st=stmtData(id,stmtRange);
+  const ageL=[rt('Al día','Current'),'1-30','31-60','61-90','91+'];
+  return sheetHead(rt('Estado de cuenta','Statement'),{close:true})+`<div class="wrap sheet-b">
+  <div style="margin-top:12px"><b>${esc(c.name)}</b><div class="small">${st.from?fdate(st.from)+' – ':rt('Todo hasta ','Everything to ')}${fdate(st.today)}</div></div>
+  <div class="chips" style="margin-top:8px">${STMT_RANGES.map(([k,l])=>`<button class="chip" data-act="stmtRange" data-v="${k}" data-id="${id}" aria-pressed="${stmtRange===k}">${rt(l[0],l[1])}</button>`).join('')}</div>
+  <div class="group">
+    ${st.opening>0.005?`<div class="kv"><span>${rt('Saldo anterior','Opening balance')}</span><span class="num">${money(st.opening)}</span></div>`:''}
+    <div class="kv"><span>${rt('Facturado','Invoiced')}</span><span class="num">${money(st.invoiced)}</span></div>
+    <div class="kv"><span>${rt('Pagado','Paid')}</span><span class="num green">${money(st.paid)}</span></div>
+    <div class="kv" style="font-size:1.1em"><b>${rt('Saldo pendiente','Balance due')}</b><b class="num ${st.due>0.005?'red':'green'}">${money(st.due)}</b></div>
+  </div>
+  ${st.due>0.005?`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;margin:6px 0 10px">${ageL.map((l,i)=>`<div style="background:#14161b;border-radius:8px;padding:6px 2px"><div class="small" style="opacity:.75">${l}</div><div class="num small ${i&&st.age[i]>0.005?'red':''}" style="font-weight:600">${money(st.age[i])}</div></div>`).join('')}</div>`:''}
+  <div class="btns"><button class="btn primary" data-act="stmtShare" data-id="${id}">📤 ${rt('Enviar estado de cuenta','Send statement')}</button>${st.unpaid.length?`<button class="btn" data-act="stmtPaidAsk" data-id="${id}">✓ ${rt('Marcar todo pagado','Mark all paid')}</button>`:''}</div>
+  <div class="small" style="margin:8px 0 4px;opacity:.8">${rt('Facturas en este periodo','Invoices in this period')} (${st.docs.length})</div>
+  ${st.docs.length?`<div class="list">${st.docs.slice().reverse().map(d=>docRow(d)).join('')}</div>`:`<div class="empty">${t('noData')}</div>`}</div>`;
+}}}
+async function buildStatementPDF(id){
+  if(!window.jspdf){toast('PDF library did not load. Check your connection.');return null}
+  const st=stmtData(id,stmtRange),cl=S.clients[id]||{},p=S.profile,dl=docLang({clientId:id}),T2=(e,x)=>dl==='es'?x:e;
+  for(const d of st.unpaid){try{await ensurePayShort(d)}catch(e){}}
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612,H=792,M=48;
+  const hdr=[...(p.address||'').split('\n'),[fmtPhone(p.phone),p.email].filter(Boolean).join('  ·  '),p.license?T2('License # ','Licencia # ')+p.license:''].map(x=>(x||'').trim()).filter(Boolean);
+  const hH=Math.max(100,60+hdr.length*13+10);
+  doc.setFillColor(0,0,0);doc.rect(0,0,W,hH,'F');let tx=M;
+  if(p.logo&&(p.logoPlace||'header')!=='watermark'){try{const im=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=p.logo});const bs=Math.min(hH-36,84),sc=Math.min(bs/im.width,bs/im.height),w=im.width*sc,h=im.height*sc;
+    doc.setFillColor(255,255,255);doc.roundedRect(M-4,(hH-bs)/2-4,bs+8,bs+8,6,6,'F');doc.addImage(p.logo,/png/i.test(p.logo.slice(0,30))?'PNG':'JPEG',M+(bs-w)/2,(hH-bs)/2+(bs-h)/2,w,h);tx=M+bs+20}catch(e){}}
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(p.company||'',tx,44);
+  doc.setFont('helvetica','normal');doc.setFontSize(9);if(hdr.length)doc.text(hdr,tx,60,{lineHeightFactor:1.2});
+  doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(T2('STATEMENT','ESTADO DE CUENTA'),W-M,44,{align:'right'});
+  doc.setFontSize(10);doc.setFont('helvetica','normal');doc.text(dateIn(st.today,dl),W-M,62,{align:'right'});
+  doc.setTextColor(0);let y=hH+34;
+  doc.setFontSize(9);doc.setTextColor(110);doc.text(T2('FOR','PARA'),M,y);doc.text(T2('PERIOD','PERIODO'),W-M,y,{align:'right'});
+  doc.setTextColor(0);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text(cl.name||'',M,y+16);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  const addr=[cl.address,fmtPhone(cl.mobile),(cl.emails||[]).filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  let ly=y+31;if(addr){const tl=doc.splitTextToSize(addr,260);doc.text(tl,M,ly);ly+=tl.length*12}
+  doc.text((st.from?dateIn(st.from,dl):T2('All','Todo'))+'  –  '+dateIn(st.today,dl),W-M,y+16,{align:'right'});
+  y=Math.max(ly,y+31)+16;
+  const body=[];if(st.opening>0.005)body.push([st.from?dateIn(st.from,dl):'',T2('Opening balance','Saldo anterior'),'','','',money(st.opening)]);
+  st.docs.forEach(d=>{const c=calc(d),late=c.balance>0.005&&c.due<st.today;body.push([dateIn(d.date,dl),'#'+d.number+(late?T2('  (overdue)','  (vencida)'):''),dateIn(c.due,dl),money(c.total),money(c.paid),money(Math.max(0,c.balance))])});
+  doc.autoTable({startY:y,margin:{left:M,right:M},head:[[T2('Date','Fecha'),T2('Invoice','Factura'),T2('Due','Vence'),T2('Amount','Importe'),T2('Paid','Pagado'),T2('Balance','Saldo')]],body,
+    headStyles:{fillColor:[0,0,0],textColor:255},styles:{fontSize:9,cellPadding:5},columnStyles:{3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}},
+    didParseCell:h=>{if(h.section==='body'&&h.column.index===1&&/overdue|vencida/.test(String(h.cell.raw)))h.cell.styles.textColor=[200,30,40]}});
+  y=doc.lastAutoTable.finalY+18;
+  doc.setFillColor(0,0,0);doc.rect(W-M-230,y,230,30,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(12);
+  doc.text(T2('Amount due','Total a pagar'),W-M-218,y+20);doc.text(money(st.due),W-M-12,y+20,{align:'right'});doc.setTextColor(0);y+=48;
+  if(st.due>0.005){doc.autoTable({startY:y,margin:{left:M,right:M},head:[[T2('Current','Al día'),T2('1-30 days late','1-30 días tarde'),'31-60','61-90','91+']],body:[st.age.map(money)],theme:'grid',headStyles:{fillColor:[235,235,235],textColor:60,fontSize:8,halign:'center'},styles:{fontSize:9,halign:'center'}});y=doc.lastAutoTable.finalY+20}
+  const links=st.unpaid.map(d=>({d,u:payLink(d)})).filter(x=>x.u);
+  if(links.length){if(y+20+links.length*14>H-50){doc.addPage();y=M}
+    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(T2('Pay online (card, bank or crypto)','Paga en línea (tarjeta, banco o cripto)'),M,y);y+=15;doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+    links.forEach(({d,u})=>{doc.setTextColor(20,60,200);doc.textWithLink(T2('Pay invoice #','Pagar factura #')+d.number+'  ·  '+money(calc(d).balance),M,y,{url:u});y+=14});doc.setTextColor(0)}
+  doc.setFontSize(8);doc.setTextColor(150);doc.text('Made with Invoice Free del Obrero',W/2,H-24,{align:'center'});
+  return doc;
+}
+async function shareStatement(id){const doc=await buildStatementPDF(id);if(!doc)return;const cl=S.clients[id]||{};
+  const name=(docLang({clientId:id})==='es'?'Estado-de-cuenta-':'Statement-')+String(cl.name||'client').replace(/[^\w-]+/g,'-').slice(0,40)+'-'+todayISO()+'.pdf';
+  const file=new File([doc.output('blob')],name,{type:'application/pdf'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+  doc.save(name)}
 
 /* ---------- payment ---------- */
 function paySheet(id){const d=S.docs[id];const bal=calc(d).balance;return{live:false,render(){
@@ -2182,6 +2306,19 @@ const A={
   back:()=>closeSheet(),
   newInvoice:()=>openEditor(newDoc('invoice')),
   linkYes:()=>linkOpen(),
+  moneyOpen:()=>{closeMore();moneyRange='month';showSheet(moneySheet())},
+  moneyRange:e=>{moneyRange=e.dataset.v;redrawSheet()},
+  moneyTax:()=>moneyTaxCsv(),
+  moneyOwed:()=>{closeSheet();A.reports?A.reports():0},
+  stmtOpen:e=>{stmtRange='90';showSheet(stmtSheet(e.dataset.id))},
+  stmtRange:e=>{stmtRange=e.dataset.v;redrawSheet()},
+  stmtShare:e=>{toast(rt('Preparando…','Preparing…'));shareStatement(e.dataset.id)},
+  stmtPaidAsk:e=>{const id=e.dataset.id,st=stmtData(id,'all');popCard(`<div style="padding:16px 18px"><b>✓ ${rt('Marcar todo pagado','Mark all paid')}</b><p class="small">${rt('Se registra el pago de ','This records payment for ')}${st.unpaid.length} ${rt('factura(s) por ','invoice(s) totaling ')}<b>${esc(money(st.due))}</b>. ${rt('Hazlo solo si el dinero ya llegó a tu banco o billetera.','Only do this if the money is already in your bank or wallet.')}</p>
+    <div class="field"><label for="sp-m">${rt('Cómo te pagaron','How they paid')}</label><select class="in" id="sp-m">${['Check','Zelle','ACH','Cash','Card','Other'].map(m=>`<option>${m}</option>`).join('')}</select></div>
+    <div class="btns" style="margin-top:10px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn primary" data-act="stmtPaidDo" data-id="${id}">${rt('Sí, marcar pagado','Yes, mark paid')}</button></div></div>`)},
+  stmtPaidDo:e=>{const id=e.dataset.id,m=(document.getElementById('sp-m')||{}).value||'Other';const st=stmtData(id,'all');
+    st.unpaid.forEach(d=>{const b=calc(d).balance;if(b>0.005){d.payments=d.payments||[];d.payments.push({id:uid(),amount:b,date:todayISO(),method:m,note:rt('Estado de cuenta','Statement')});d.updatedAt=Date.now();try{ensurePayShort(d)}catch(x){}}});
+    closeMore();commit();redrawSheet();toast(rt('✓ Pagos registrados','✓ Payments recorded'))},
   aiOpen:()=>{const base=new URL('./',location.href).href;const pr=rt(
 `Cuando te describa un trabajo, hazme un link para empezar la factura en Invoice Free del Obrero. Formato: ${base}?go=newInvoice&client=NOMBRE&phone=TEL&email=CORREO&addr=DIRECCION&item=DESCRIPCION&qty=CANTIDAD&unit=UNIDAD&price=PRECIO&notes=NOTAS&due=DIAS. Por cada renglón repite los 4: item, qty, unit, price, en ese orden. Precios con punto decimal (2.45). Usa go=newEstimate para presupuesto. Codifica cada valor para URL (espacio = %20). Muestra el link completo como texto, sin esconderlo detrás de otras palabras.`,
 `When I describe a job, make me a link to start the invoice in Invoice Free del Obrero. Format: ${base}?go=newInvoice&client=NAME&phone=PHONE&email=EMAIL&addr=ADDRESS&item=DESCRIPTION&qty=QUANTITY&unit=UNIT&price=PRICE&notes=NOTES&due=DAYS. For each line repeat all 4: item, qty, unit, price, in that order. Prices with a decimal point (2.45). Use go=newEstimate for an estimate. URL-encode every value (space = %20). Show the full link as plain text, not hidden behind other words.`);
