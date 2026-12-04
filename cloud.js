@@ -143,7 +143,7 @@ let ACC=null;
 function loadAcc(){try{ACC=JSON.parse(localStorage.getItem(AKEY)||'null')}catch(e){ACC=null}}
 function saveAcc(){try{ACC?localStorage.setItem(AKEY,JSON.stringify(ACC)):localStorage.removeItem(AKEY)}catch(e){}}
 let syncState='idle';
-const SYNC_KEYS=['profile','clients','jobs','docs','saved','wallet','expenses','recur','products','sales']; /* store menu, sales and repeat invoices travel too */
+const SYNC_KEYS=['profile','clients','jobs','docs','saved','wallet','expenses','recur','products','sales','workers','wpays']; /* store menu, sales and repeat invoices travel too */
 function snapshot(){const data={};SYNC_KEYS.forEach(k=>data[k]=S[k]);return JSON.stringify({v:1,savedAt:(S.meta&&S.meta.savedAt)||Date.now(),data})}
 function hasLocalData(){return Object.keys(S.docs).length+Object.keys(S.clients).length>0}
 function applyRemote(obj){

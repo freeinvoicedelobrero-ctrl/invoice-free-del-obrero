@@ -1,6 +1,6 @@
 /* Invoice Free del Obrero — offline support. Bump VERSION when you change files. */
-const VERSION = 'obrero-v119';
-const SHELL = ['./', './index.html', './menu.html', './recibo.html', './pay.html', './sello.html', './firma.html', './fotos.html', './legal.html', './manifest.webmanifest', './roofer.png', './cloud.js', './config.js', './icon-192.png', './icon-512.png', './lib-jspdf.js', './lib-autotable.js', './lib-qrcode.js', './lib-btc.js', './lib-e2e.js', './font-barlow-400.woff2', './font-barlow-500.woff2', './font-barlow-600.woff2', './font-barlowc-600.woff2', './font-barlowc-700.woff2', './lib-supabase.js', './lib-bip39-en.json'];
+const VERSION = 'obrero-v121';
+const SHELL = ['./', './index.html', './menu.html', './recibo.html', './pay.html', './sello.html', './firma.html', './trabajador.html', './fotos.html', './legal.html', './manifest.webmanifest', './roofer.png', './cloud.js', './config.js', './icon-192.png', './icon-512.png', './lib-jspdf.js', './lib-autotable.js', './lib-qrcode.js', './lib-btc.js', './lib-e2e.js', './font-barlow-400.woff2', './font-barlow-500.woff2', './font-barlow-600.woff2', './font-barlowc-600.woff2', './font-barlowc-700.woff2', './lib-supabase.js', './lib-bip39-en.json'];
 const CDN = []; // libraries are now self-hosted in SHELL
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))) /* skip the browser's 10-min copy so updates arrive right away */.then(() => Promise.all(CDN.map(u => c.add(u).catch(() => {}))))));
