@@ -1,0 +1,424 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob: data:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co wss://pjeyenlxwfiktxdnvprq.supabase.co https://api.coingecko.com https://api.whatsonchain.com https://test.whatsonchain.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7">
+<meta name="robots" content="noindex">
+<title>Pagar factura</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#f4f5f7;color:#111418;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:15px;font-weight:600;color:#9AA0AB;margin:4px 0 2px;overflow-wrap:anywhere}
+h2{font-size:15px;margin:0 0 8px}
+.due{font-size:40px;font-weight:800;margin:4px 0;font-variant-numeric:tabular-nums}
+.memo{display:inline-flex;align-items:center;gap:8px;border:1px solid #26292F;border-radius:999px;padding:6px 12px;font-size:14px;margin:6px 0 16px}
+.memo b{font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px}
+.card{background:#0E0F12;border:1px solid #26292F;border-radius:14px;padding:14px;margin-bottom:14px}
+.opt{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;margin-bottom:10px;padding:12px 16px;border-radius:14px;border:1px solid #26292F;background:#0E0F12;color:#fff;font-size:17px;font-weight:600;text-align:left;cursor:pointer}
+.opt.main{background:#4D6BFF;border-color:#4D6BFF}
+.opt small{display:block;font-weight:400;font-size:13px;color:#C9CDD6}
+.opt[aria-expanded="true"]{border-color:#4D6BFF}
+.panel{background:#0E0F12;border:1px solid #26292F;border-radius:14px;padding:14px;margin:-4px 0 14px}
+.qr{background:#fff;border-radius:12px;padding:10px;width:220px;max-width:100%;margin:0 auto 12px}
+.qr svg{display:block;width:100%;height:auto}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #1c1f24;font-variant-numeric:tabular-nums}
+.kv span:first-child{color:#9AA0AB}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin:10px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn{flex:1;min-width:140px;min-height:46px;border-radius:12px;border:1px solid #26292F;background:#17191E;color:#fff;font-size:15px;font-weight:600;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;padding:0 12px;cursor:pointer}
+.btn.p{background:#4D6BFF;border-color:#4D6BFF}
+.note{color:#E0A83A;font-size:13px;margin:10px 0 0}
+.ok{color:#3ddc97;font-size:13px;margin:8px 0 0}
+.trust{border-radius:12px;padding:10px 12px;margin:12px 0 4px;font-size:13.5px;line-height:1.4}.trust.good{background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.45);color:#3ddc97}.trust.warn{background:rgba(224,168,58,.1);border:1px solid rgba(224,168,58,.5);color:#E0A83A}.trust-sub{color:#9aa3ad;font-size:12px;margin-top:4px}
+.small{color:#9AA0AB;font-size:13px;margin:8px 0 0}
+.bad{border:1px solid #E0A83A;color:#E0A83A;border-radius:12px;padding:14px}
+.field{margin:10px 0}.field label{display:block;color:#9AA0AB;font-size:13px;margin-bottom:4px}
+.in{width:100%;min-height:46px;border-radius:12px;border:1px solid #26292F;background:#000;color:#fff;font-size:16px;padding:10px 12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:90px;min-height:44px;border-radius:12px;border:1px solid #26292F;background:#17191E;color:#fff;font-size:15px;cursor:pointer}
+.seg button[aria-pressed="true"]{border-color:#4D6BFF;background:#1b2550}
+.back{border:1px solid #3ddc97;background:#0c1a14;border-radius:14px;padding:14px;margin-bottom:14px}
+.vh{position:absolute;left:-9999px}
+.foot{color:#9AA0AB;font-size:12px;text-align:center;margin-top:22px}
+:focus-visible{outline:2px solid #4D6BFF;outline-offset:2px}
+
+/* ===== v2 look: calm, modern, animated, easy to follow ===== */
+:root{--bg:#05060a;--card:#0f1117;--line:#22262f;--muted:#9AA0AB;--blue:#4D6BFF;--blue2:#7b5cff;--green:#3ddc97;--amber:#E0A83A}
+html,body{background:radial-gradient(1200px 600px at 50% -200px,#141a3a 0%,var(--bg) 55%) fixed;background-color:var(--bg)}
+.wrap{padding-top:14px}
+.hero{position:relative;overflow:hidden;border-radius:22px;padding:18px 18px 16px;margin:0 0 14px;background:linear-gradient(135deg,#18204a 0%,#0f1117 60%);border:1px solid #2a3160;box-shadow:0 10px 40px rgba(77,107,255,.18)}
+.hero:after{content:"";position:absolute;inset:-40% -20% auto auto;width:220px;height:220px;background:radial-gradient(circle,rgba(123,92,255,.35),transparent 65%);animation:float 8s ease-in-out infinite;pointer-events:none}
+@keyframes float{50%{transform:translate(-30px,25px)}}
+.who{display:flex;align-items:center;gap:12px}
+.av{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(135deg,var(--blue),var(--blue2));box-shadow:0 6px 18px rgba(77,107,255,.4);flex:none}
+.who h1{margin:0;color:#fff;font-size:16px;font-weight:700}
+.who .sub{color:#b8bfd6;font-size:13px}
+.due{font-size:44px;letter-spacing:-1px;margin:14px 0 2px;background:linear-gradient(90deg,#fff,#cfd6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .memo{margin:8px 0 0;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12)}
+.memo b{cursor:pointer}
+.trust{display:flex;gap:10px;align-items:flex-start;border-radius:14px;margin:0 0 14px}
+.trust-sub{display:none}.trust.open .trust-sub{display:block}
+.trust .more{margin-left:auto;background:none;border:0;color:inherit;opacity:.8;font-size:12px;text-decoration:underline;cursor:pointer;padding:0;flex:none}
+.steps{display:flex;align-items:center;gap:6px;margin:2px 0 14px;font-size:12.5px;color:var(--muted)}
+.steps .s{display:flex;align-items:center;gap:6px;transition:color .3s}
+.steps .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);font-weight:700;font-size:12px;transition:all .35s cubic-bezier(.2,.8,.2,1)}
+.steps .s.on{color:#fff}.steps .s.on .n{background:var(--blue);border-color:var(--blue);box-shadow:0 0 0 4px rgba(77,107,255,.2)}
+.steps .s.done .n{background:var(--green);border-color:var(--green);color:#04140c}
+.steps .bar{flex:1;height:2px;background:var(--line);border-radius:2px;overflow:hidden}.steps .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--green),var(--blue));transition:width .5s ease}
+.lbl{color:var(--muted);font-size:13px;margin:4px 2px 8px;text-transform:uppercase;letter-spacing:.06em}
+.opt{min-height:66px;border-radius:16px;background:var(--card);border-color:var(--line);transition:transform .15s ease,border-color .2s,box-shadow .2s;gap:14px;justify-content:flex-start}
+.opt:active{transform:scale(.985)}
+.opt:hover{border-color:#3a4150}
+.opt .ic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-weight:800;font-size:19px;color:#fff;flex:none}
+.opt .ic svg{width:22px;height:22px}
+.opt .tx{flex:1;min-width:0}
+.opt .ch{opacity:.6;transition:transform .3s;font-size:22px}
+.opt[aria-expanded="true"] .ch{transform:rotate(90deg)}
+.opt.main{background:linear-gradient(135deg,#4D6BFF,#6a55ff);border-color:transparent;box-shadow:0 10px 28px rgba(77,107,255,.35)}
+.opt.main .ic{background:rgba(255,255,255,.18)}
+.opt.main small{color:#e3e7ff}
+.opt.main:not(.rise):not([aria-expanded="true"]){animation:glow 2.6s ease-in-out infinite}
+@keyframes glow{50%{box-shadow:0 10px 36px rgba(106,85,255,.6)}}
+.badge{display:inline-block;white-space:nowrap;font-size:11px;font-weight:700;background:rgba(255,255,255,.2);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.panel{border-radius:16px;margin:-2px 0 12px;animation:open .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes open{from{opacity:0;transform:translateY(-8px) scale(.98)}}
+.qr{animation:pop .4s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.85);opacity:0}}
+.card,.back{border-radius:16px}
+.back{animation:open .4s cubic-bezier(.2,.8,.2,1)}
+.btn{border-radius:14px;transition:transform .12s,filter .2s}.btn:active{transform:scale(.97)}
+.btn.p{background:linear-gradient(135deg,#4D6BFF,#6a55ff);border-color:transparent}
+.rise{opacity:0;transform:translateY(10px);animation:rise .5s cubic-bezier(.2,.8,.2,1) forwards}
+@keyframes rise{to{opacity:1;transform:none}}
+.okdone{display:flex;align-items:center;gap:10px;color:var(--green);font-weight:600;margin-top:10px}
+.okdone svg{width:28px;height:28px;flex:none}.okdone circle{stroke-dasharray:76;stroke-dashoffset:76;animation:dr .5s ease forwards}.okdone path{stroke-dasharray:20;stroke-dashoffset:20;animation:dr .35s .45s ease forwards}
+@keyframes dr{to{stroke-dashoffset:0}}
+.toast2{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);opacity:0;background:#fff;color:#000;border-radius:999px;padding:10px 16px;font-weight:600;font-size:14px;transition:all .3s;z-index:9;pointer-events:none}
+.toast2.on{opacity:1;transform:translateX(-50%)}
+/* the modern pay button */
+.paybtn{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;min-height:62px;padding:0 18px;border-radius:18px;color:#fff;text-decoration:none;font-weight:800;font-size:19px;letter-spacing:.2px;
+  background:linear-gradient(135deg,#4D6BFF 0%,#6a55ff 55%,#8b5cff 100%);box-shadow:0 12px 30px rgba(77,107,255,.45),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .12s,box-shadow .2s}
+.paybtn:active{transform:scale(.98)}
+.paybtn:hover{box-shadow:0 16px 40px rgba(106,85,255,.6),inset 0 1px 0 rgba(255,255,255,.3)}
+.paybtn:before{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:shine 3.2s ease-in-out infinite}
+@keyframes shine{0%,55%{left:-60%}100%{left:130%}}
+.paybtn .pl{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.18);display:grid;place-items:center;flex:none}.paybtn .pl svg{width:18px;height:18px}
+.paybtn .pt{flex:1;font-variant-numeric:tabular-nums}
+.paybtn .pa{font-size:22px;transition:transform .25s}.paybtn:hover .pa{transform:translateX(4px)}
+.secure{text-align:center;color:var(--muted);font-size:12.5px;margin:10px 0 2px}
+.btn.ghost{background:none;border-color:transparent;color:#aab3ff;min-height:38px;font-weight:600;flex:0 0 auto}
+
+/* ===== v3: light, simple, light-weight (checkout style) ===== */
+:root{--bg:#f4f5f7;--card:#fff;--line:#e3e6eb;--muted:#5f6673;--ink:#111418;--blue:#1d5cff}
+html,body{background:var(--bg)!important;color:var(--ink)}
+.wrap{padding:14px 16px 130px}
+.hero{background:#fff;border:1px solid var(--line);box-shadow:none;border-radius:18px}
+.hero:after{display:none}
+.who h1{color:var(--ink)}.who .sub{color:var(--muted)}
+.av{background:var(--blue);box-shadow:none}
+.due{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink);font-size:40px}
+.hero .memo,.memo{background:#f4f5f7;border-color:var(--line);color:var(--ink)}
+.trust{font-size:13px}.trust.warn{background:#fff8e8;border-color:#f3d27a;color:#7a5600}.trust.good{background:#eafaf2;border-color:#9fe0c0;color:#126b45}.trust-sub{color:#6b7280}
+.steps{display:none}
+.lbl{color:var(--muted);text-transform:none;letter-spacing:0;font-size:15px;font-weight:600;margin:16px 2px 8px}
+.opt.main:not(.rise){animation:none!important}
+.opt,.opt.main{background:#fff!important;color:var(--ink);border:1.5px solid var(--line)!important;box-shadow:none!important;min-height:64px;border-radius:16px}
+.opt small,.opt.main small{color:var(--muted)}
+.opt[aria-checked="true"]{border:2.5px solid var(--ink)!important;background:#fafbfc!important}
+.opt .ic{border-radius:10px}.opt.main .ic{background:var(--blue)}
+.opt .rd{width:22px;height:22px;border-radius:50%;border:2px solid #c3c8d1;flex:none;display:grid;place-items:center;transition:border-color .15s}
+.opt[aria-checked="true"] .rd{border-color:var(--blue)}.opt[aria-checked="true"] .rd:after{content:"";width:12px;height:12px;border-radius:50%;background:var(--blue)}
+.badge{background:#e8efff;color:var(--blue)}
+.panel,.card,.back{background:#fff;border-color:var(--line);color:var(--ink)}
+.kv{border-bottom-color:#eef0f3}.kv span:first-child{color:var(--muted)}
+.small,.foot{color:var(--muted)}.note{color:#8a5a00}.ok{color:#127a4c}
+.btn{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn.p{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.ghost{color:var(--blue)}
+.in{background:#fff;border-color:#d5d9e0;color:var(--ink)}
+.seg button{background:#fff;border-color:var(--line);color:var(--ink)}.seg button[aria-pressed="true"]{background:#e8efff;border-color:var(--blue);color:var(--blue)}
+.mono{color:var(--ink)}
+.qr{box-shadow:0 0 0 1px var(--line)}
+.okdone{color:#127a4c}
+.toast2{background:#111418;color:#fff}
+/* one big button, always in reach (like a store checkout) */
+.sum .sumh{font-weight:700;font-size:15px;margin-bottom:6px}
+.sum .li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eef0f3}.sum .li.more{display:none}.sum.open .li.more{display:flex}
+.sum .ld{font-size:14.5px}.sum .lq{color:var(--muted);font-size:12.5px;margin-top:2px}.sum .la{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14.5px}
+.sum .tots{margin-top:6px}.sum .kv{border:0;padding:5px 0}.sum .kv.big{font-weight:800;font-size:17px;border-top:1px solid var(--line);margin-top:4px;padding-top:10px}.sum .kv.big span:first-child{color:var(--ink)}
+.sum .kv.gr span:last-child{color:#127a4c}.sum .kv.sm{font-size:13px}
+.paybar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:12px 16px calc(12px + env(safe-area-inset-bottom,0px));z-index:5;backdrop-filter:saturate(1.4) blur(8px)}
+.paybar .in2{max-width:560px;margin:0 auto}
+.paybar button{width:100%;min-height:56px;border:0;border-radius:999px;background:var(--blue);color:#fff;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .1s,filter .2s}
+.paybar button:active{transform:scale(.98)}.paybar button:disabled{filter:grayscale(1) opacity(.5)}
+.paybar button svg{width:18px;height:18px}
+.paybar .prot{display:block;color:var(--muted);font-size:12.5px;margin-top:8px;text-align:center}
+.paybar .prot b{color:#127a4c}
+
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rise{opacity:1;transform:none}}
+.live{font-size:12.5px;font-weight:600;color:#127a4c;margin-top:3px;display:flex;align-items:center;gap:6px}.live:before{content:'';width:8px;height:8px;border-radius:50%;background:#1fbf6a;box-shadow:0 0 0 3px rgba(31,191,106,.18)}.live.off{color:#5f6673;font-weight:500}.live.off:before{background:#b8bec8;box-shadow:none}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="lib-qrcode.js"></script>
+<script src="config.js"></script>
+<script src="lib-e2e.js"></script>
+<script>
+/* Pay page for one invoice. Everything travels in the link (after #): seller, invoice, memo, balance, payment methods, and the
+   customer's contact (to prefill where the receipt goes). Money goes straight from customer to seller; this page never touches it. */
+(function(){
+  /* the seller chooses the customer's language on the invoice; otherwise use the phone's language */
+  var es=(function(){try{var m=/^t=([0-9a-f]{32})(?:&k=[A-Za-z0-9_-]{43})?$/.exec(location.hash.slice(1));if(m){var v=localStorage.getItem('obrero-pl-'+m[1]);if(v==='es'||v==='en')return v==='es';throw 0}var s=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';var o=JSON.parse(decodeURIComponent(escape(atob(s))));if(o&&(o.l==='es'||o.l==='en'))return o.l==='es'}catch(e){}return (navigator.language||'es').toLowerCase().indexOf('es')===0})();
+  var T=es?{title:'Pagar factura',inv:'Factura',payTo:'Paga a',memo:'Memo',memoHow:'Escríbelo en la nota de tu pago.',bad:'Este enlace de pago no es válido o está incompleto. Pide uno nuevo.',none:'Esta factura no tiene métodos de pago.',
+      card:'Pagar con tarjeta o banco',cardSub:'Tarjeta de débito, crédito o cuenta de banco (ACH)',cardHow:'El monto ya va puesto en la página de pago. Revisa que sea este:',open:'Abrir página de pago',copyAddr:'Copiar dirección',copyAmt:'Copiar monto',copy:'Copiar',copied:'Copiado',openWallet:'Abrir billetera',amount:'Monto',price:'Precio al momento',noPrice:'No pude obtener el precio ahora. Revisa tu Internet o pregunta el monto al vendedor.',loading:'Calculando monto…',sendOnly:'Envía solo por la red ',crypto:'Cripto',stableNote:'Normalmente 1 a 1 con el dólar.',
+      rTitle:'Tu recibo',rSub:'¿A dónde te mandamos el recibo?',wa:'WhatsApp',sms:'Mensaje',mail:'Email',phone:'Tu número de teléfono',email:'Tu correo',stripeRcpt:'Stripe te mandará su comprobante a ',stripeNo:'En "Tu recibo" elige Email para que Stripe te mande su comprobante.',
+      choose:'Elige cómo pagar:',back:'¿Ya pagaste con ',backQ:'?',backBtn:'Sí, avisar al vendedor',paid:'Ya pagué',how:'¿Cómo pagaste?',ref:'Número de transacción o referencia (opcional)',name:'Tu nombre (opcional)',tell:'Avisar al vendedor y pedir mi recibo',badContact:'En "Tu recibo", escribe un número o correo válido.',
+      viaWa:'Se abrió WhatsApp con el mensaje listo. Solo toca enviar.',viaSms:'Se abrió tu app de mensajes con el mensaje listo.',viaMail:'Se abrió tu correo con el mensaje listo.',noSeller:'Comparte este mensaje con el vendedor:',
+      msgHi:'Hola, ya pagué la factura #',msgFor:' por ',msgWith:' con ',msgRef:'Transacción / referencia: ',msgSend:'Por favor mándame el recibo por ',msgTo:' a: ',msgName:'Soy ',txt:'mensaje de texto',
+      foot:'Pagos directos al vendedor. Invoice Free del Obrero no recibe ni guarda tu dinero.'}
+    :{title:'Pay invoice',inv:'Invoice',payTo:'Pay',memo:'Memo',memoHow:'Write it in your payment note.',bad:'This payment link is not valid or is incomplete. Ask for a new one.',none:'This invoice has no payment methods.',
+      card:'Pay with card or bank',cardSub:'Debit, credit card or bank account (ACH)',cardHow:'The amount is already filled in on the payment page. Check that it is:',open:'Open payment page',copyAddr:'Copy address',copyAmt:'Copy amount',copy:'Copy',copied:'Copied',openWallet:'Open wallet',amount:'Amount',price:'Price right now',noPrice:'Could not get the price right now. Check your connection or ask the seller for the amount.',loading:'Calculating amount…',sendOnly:'Send only on the network ',crypto:'Crypto',stableNote:'Usually 1 to 1 with the dollar.',
+      rTitle:'Your receipt',rSub:'Where should we send your receipt?',wa:'WhatsApp',sms:'Text',mail:'Email',phone:'Your phone number',email:'Your email',stripeRcpt:'Stripe will email its receipt to ',stripeNo:'In "Your receipt" choose Email so Stripe emails you its receipt.',
+      choose:'Choose how to pay:',back:'Did you pay with ',backQ:'?',backBtn:'Yes, tell the seller',paid:'I already paid',how:'How did you pay?',ref:'Transaction number or reference (optional)',name:'Your name (optional)',tell:'Tell the seller and ask for my receipt',badContact:'In "Your receipt", enter a valid number or email.',
+      viaWa:'WhatsApp opened with the message ready. Just tap send.',viaSms:'Your messages app opened with the message ready.',viaMail:'Your email opened with the message ready.',noSeller:'Share this message with the seller:',
+      msgHi:'Hi, I paid invoice #',msgFor:' for ',msgWith:' with ',msgRef:'Transaction / reference: ',msgSend:'Please send my receipt by ',msgTo:' to: ',msgName:'This is ',txt:'text message',
+      foot:'Payments go directly to the seller. Invoice Free del Obrero never receives or holds your money.'};
+  document.documentElement.lang=es?'es':'en';document.title=T.title;
+  var app=document.getElementById('app');
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  var tt=null;function toast2(msg){if(!tt){tt=el('div','toast2');document.body.appendChild(tt)}tt.textContent=msg;tt.classList.add('on');clearTimeout(tt._t);tt._t=setTimeout(function(){tt.classList.remove('on')},1600)}
+  function fail(msg){app.textContent='';app.appendChild(el('h1',null,T.title));app.appendChild(el('div','bad',msg))}
+  function valid(o){return o&&o.v===1&&o.n&&Array.isArray(o.m)&&/^\d+(\.\d{1,2})?$/.test(String(o.b))}
+  var raw=location.hash.slice(1),short=/^t=([0-9a-f]{32})(?:&k=[A-Za-z0-9_-]{43})?$/.exec(raw),CFG=window.OBRERO_CONFIG||{};
+  if(short){
+    /* short link: the invoice's payment details wait in the cloud under the token, so WhatsApp or texts cannot cut the link */
+    if(!CFG.supabaseUrl){fail(T.bad);return}
+    app.textContent=es?'Cargando…':'Loading…';
+    /* pay_doc also tells us who made the link: a seller account that the server checked (cannot be copied by someone else) */
+    var rpc=function(fn){return fetch(CFG.supabaseUrl+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify({p_tok:short[1]})}).then(function(r){if(!r.ok)throw new Error('http');return r.json()})};
+    rpc('pay_doc').catch(function(){return rpc('sign_doc')})
+      .then(function(rows){if(!rows||!rows[0])return null;var r0=rows[0];return E2E.decText(E2E.fromHash('k'),r0.doc).then(function(t){var o=JSON.parse(t);o.__since=r0.seller_since||null;return o})})
+      .then(function(o){if(!valid(o)){fail(T.bad);return}o.__short=true;
+        if((o.l==='es'||o.l==='en')&&(o.l==='es')!==es){try{localStorage.setItem('obrero-pl-'+short[1],o.l);location.reload();return}catch(e){}}main(o)})
+      .catch(function(e){fail(e&&(e.message==='nokey'||e.name==='OperationError'||e.name==='SyntaxError')?(es?'Este link está incompleto. Pide al vendedor que te lo mande otra vez.':'This link is incomplete. Ask the seller to send it again.'):(es?'No pude cargar la factura. Revisa tu internet y abre el link otra vez.':'Could not load the invoice. Check your internet and open the link again.'))});
+    return;
+  }
+  var o0=null;
+  try{var s=raw.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';o0=JSON.parse(decodeURIComponent(escape(atob(s))))}catch(e){o0=null}
+  if(!valid(o0)){fail(T.bad);return}
+  delete o0.__since;delete o0.__short; /* a link cannot claim its own trust badge */
+  main(o0);
+  /* anti-scam box: how long this seller has used the app. A brand-new seller or an unverified link gets a clear warning. */
+  function trustBox(o){var b=el('div','trust'),days=o.__since?Math.floor((Date.now()-new Date(o.__since).getTime())/864e5):-1;
+    var since=o.__since?new Date(o.__since).toLocaleDateString(es?'es':'en-US',{month:'short',year:'numeric'}):'';
+    if(days>=14){b.className='trust good';b.textContent=(es?'🛡️ Este vendedor usa Invoice Free del Obrero desde ':'🛡️ This seller has used Invoice Free del Obrero since ')+since+(es?'. La app no revisa identidades: confirma con la persona que conoces.':'. The app does not check identity: confirm with the person you know.')}
+    else if(days>=0){b.className='trust warn';b.textContent=es?'⚠️ Vendedor nuevo en la app (menos de 2 semanas). Antes de pagar, confirma por teléfono con la persona que conoces.':'⚠️ New seller on the app (less than 2 weeks). Before paying, confirm by phone with the person you know.'}
+    else{b.className='trust warn';b.textContent=es?'⚠️ Este link no está verificado. Antes de pagar, confirma la cantidad y los datos con el vendedor por teléfono.':'⚠️ This link is not verified. Before paying, confirm the amount and details with the seller by phone.'}
+    var s=el('div','trust-sub',es?'Nunca pagues a una cuenta que no reconoces. Esta página no recibe dinero: tu pago va directo al vendedor.':'Never pay an account you do not recognize. This page never receives money: your payment goes straight to the seller.');b.appendChild(s);return b}
+  function main(o){
+  /* 🟢 the seller sees "viewing now" while this page is open (not when the seller opens their own link) */
+  try{if(/^[0-9a-f]{32}$/.test(o.lt||'')&&/^[0-9a-f]{32}$/.test(o.ls||'')&&OBRERO_CONFIG.supabaseUrl&&localStorage.getItem('obrero-l-'+o.lt)!=='me'&&localStorage.getItem('obrero-v-'+o.vt)!=='me'){
+    var beat=function(on){try{fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_offer',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.lt,p_secret:o.ls,p_doc:JSON.stringify({v:1,on:on?1:0,at:Date.now()})})}).catch(function(){})}catch(e){}};
+    beat(1);setInterval(function(){if(!document.hidden)beat(1)},45000);document.addEventListener('visibilitychange',function(){beat(!document.hidden)});window.addEventListener('pagehide',function(){beat(0)})}}catch(e){}
+  /* 👀 tell the seller, once, that the invoice was opened (only the time). Not when the seller opens their own link. */
+  try{if(/^[0-9a-f]{32}$/.test(o.vt||'')&&OBRERO_CONFIG.supabaseUrl&&!localStorage.getItem('obrero-v-'+o.vt)){var own=false;try{own=(localStorage.getItem('invoice-free-del-obrero-v1')||'').indexOf(o.vt)>=0}catch(e){}
+    if(!own){localStorage.setItem('obrero-v-'+o.vt,'1');fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_put',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.vt,p_data:JSON.stringify({v:1,at:new Date().toISOString()})})}).then(function(r){if(r.ok&&/^[0-9a-f]{32}$/.test(o.pn||''))fetch(OBRERO_CONFIG.supabaseUrl+'/functions/v1/push',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({op:'view',ch:o.pn,n:o.n,who:''})}).catch(function(){})}).catch(function(){})}}}catch(e){}
+  var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  var cur=/^[A-Z]{3}$/.test(o.cur)?o.cur:'USD',bal=+o.b,memo=String(o.mm||'').replace(/[^A-Za-z0-9-]/g,'').slice(0,24),seller=String(o.s||'').slice(0,80);
+  var sPhone=String(o.p||'').replace(/[^\d+]/g,'').slice(0,16),sMail=EMAIL.test(o.e||'')?String(o.e).slice(0,120):'';
+  function money(v){try{return new Intl.NumberFormat('en-US',{style:'currency',currency:cur}).format(v)}catch(e){return cur+' '+(+v).toFixed(2)}}
+  var P={stripe:{l:'Stripe',k:'card'},zelle:{l:'Zelle',k:'fiat'},cashapp:{l:'Cash App',k:'fiat'},venmo:{l:'Venmo',k:'fiat'},paypal:{l:'PayPal',k:'fiat'},sepa:{l:es?'Transferencia SEPA / IBAN':'Bank transfer (SEPA / IBAN)',k:'fiat'},spei:{l:'SPEI / CLABE',k:'fiat'},pix:{l:'PIX',k:'fiat'},upi:{l:'UPI',k:'fiat'},interac:{l:'Interac e-Transfer',k:'fiat'},wise:{l:'Wise',k:'fiat'},revolut:{l:'Revolut',k:'fiat'},mercadopago:{l:'Mercado Pago',k:'fiat'},nequi:{l:'Nequi',k:'fiat'},bizum:{l:'Bizum',k:'fiat'},mpesa:{l:'M-Pesa',k:'fiat'},gcash:{l:'GCash',k:'fiat'},ach:{l:es?'Transferencia bancaria (ACH)':'Bank transfer (ACH)',k:'fiat'},
+    btc:{l:'Bitcoin',s:'BTC',cg:'bitcoin',dp:8},bsv:{l:'Bitcoin SV',s:'BSV',cg:'bitcoin-cash-sv',dp:8},ln:{l:'Bitcoin Lightning',s:'BTC'},xmr:{l:'Monero',s:'XMR',cg:'monero',dp:6},eth:{l:'Ethereum',s:'ETH',cg:'ethereum',dp:6},hype:{l:'Hyperliquid',s:'HYPE',cg:'hyperliquid',dp:6},arrr:{l:'Pirate Chain',s:'ARRR',cg:'pirate-chain',dp:6},
+    ltc:{l:'Litecoin',s:'LTC',cg:'litecoin',dp:6},sol:{l:'Solana',s:'SOL',cg:'solana',dp:6},usdc:{l:'USDC',s:'USDC',st:1},usdt:{l:'USDT',s:'USDT',st:1},custom:{l:es?'Otra moneda':'Other coin'}};
+  var ms=o.m.filter(function(r){return Array.isArray(r)&&P[r[0]]&&typeof r[2]==='string'&&r[2].trim()}).map(function(r){return{t:r[0],nm:String(r[1]||'').slice(0,40),v:r[2].trim().slice(0,600),net:String(r[3]||'').slice(0,20)}});
+  function label(m){return m.t==='stripe'?(es?'tarjeta o banco':'card or bank'):(m.nm||P[m.t].l)}
+
+  /* ---- receipt contact: prefilled from the invoice's client, remembered on this phone for this invoice ---- */
+  var RK='obrero-rcpt-'+memo+'-'+o.n;
+  var rc={ch:'wa',v:''};
+  var cE=EMAIL.test(o.ce||'')?String(o.ce).slice(0,120):'',cP=String(o.cp||'').replace(/[^\d+()\- ]/g,'').slice(0,20);
+  if(cP){rc={ch:'wa',v:cP}}else if(cE){rc={ch:'mail',v:cE}}
+  try{var saved=JSON.parse(localStorage.getItem(RK)||'null');if(saved&&saved.ch&&typeof saved.v==='string')rc=saved}catch(e){}
+  function saveRc(){try{localStorage.setItem(RK,JSON.stringify(rc))}catch(e){}}
+  function rcValid(){return rc.ch==='mail'?EMAIL.test(rc.v.trim()):rc.v.replace(/\D/g,'').length>=7}
+  function rcEmail(){return rc.ch==='mail'&&EMAIL.test(rc.v.trim())?rc.v.trim():''}
+
+  function uri(m,amt){var a=m.v,n=encodeURIComponent(memo);
+    switch(m.t){case 'btc':return 'bitcoin:'+a+(amt?'?amount='+amt+'&label='+n:'');case 'ln':return 'lightning:'+a;case 'xmr':return 'monero:'+a+(amt?'?tx_amount='+amt+'&tx_description='+n:'');
+      case 'eth':return 'ethereum:'+a;case 'ltc':return 'litecoin:'+a+(amt?'?amount='+amt:'');case 'sol':return 'solana:'+a+(amt?'?amount='+amt:'');case 'bsv':case 'hype':case 'arrr':return null;
+      case 'stripe':{if(!/^https:\/\/buy\.stripe\.com\/[A-Za-z0-9_]+\/?$/.test(a))return null;var em=rcEmail();return a+'?client_reference_id='+n+(em?'&prefilled_email='+encodeURIComponent(em):'')+(cur==='USD'&&bal>0?'&prefilled_amount='+Math.round(bal*100):'')} /* Stripe fills in the invoice amount (the customer can still change it) */
+      case 'cashapp':return 'https://cash.app/$'+encodeURIComponent(a.replace(/^\$/,''))+'/'+bal.toFixed(2);
+      case 'venmo':return 'https://venmo.com/u/'+encodeURIComponent(a.replace(/^@/,''));
+      case 'paypal':{var u=a.replace(/^https?:\/\//,'').replace(/^paypal\.me\//i,'').replace(/[^A-Za-z0-9_.-]/g,'');return u?'https://paypal.me/'+u+'/'+bal.toFixed(2)+cur:null}
+      case 'upi':return 'upi://pay?pa='+encodeURIComponent(a)+'&pn='+encodeURIComponent(o.s||'')+'&tn='+n+'&am='+bal.toFixed(2)+'&cu='+cur;
+      default:return null}}
+  function qr(text){if(!window.qrcode||!text)return null;try{var q=qrcode(0,'M');q.addData(text);q.make();var d=el('div','qr');d.innerHTML=q.createSvgTag({cellSize:4,margin:2,scalable:true});return d}catch(e){return null}}
+  function copyBtn(lbl,val,onUse){var b=el('button','btn',lbl);b.type='button';b.onclick=function(){if(onUse)onUse();var done=function(){b.textContent='✓ '+T.copied;toast2('✓ '+T.copied);setTimeout(function(){b.textContent=lbl},1500)};if(navigator.clipboard)navigator.clipboard.writeText(val).then(done,function(){})};return b}
+  var IC={btc:['#F7931A','₿'],bsv:['#EAB300','₿'],ln:['#F7931A','⚡'],xmr:['#FF6600','ɱ'],eth:['#627EEA','Ξ'],sol:['linear-gradient(135deg,#9945FF,#14F195)','◎'],hype:['#0b8f7a','H'],arrr:['#c9a227','☠'],ltc:['#345D9D','Ł'],usdc:['#2775CA','$'],usdt:['#26A17B','₮'],
+    zelle:['#6D1ED4','Z'],cashapp:['#00D632','$'],venmo:['#3D95CE','V'],paypal:['#003087','P'],wise:['#9FE870','W'],revolut:['#191C1F','R'],mercadopago:['#00B1EA','MP'],nequi:['#E6007E','N'],bizum:['#05C3DD','B'],mpesa:['#4CAF50','M'],gcash:['#007DFE','G'],pix:['#32BCAD','◆'],upi:['#097939','U']};
+  var CARD_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/></svg>';
+  var BANK_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"><path d="M3 9l9-5 9 5M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>';
+  function icon(t){var d=el('span','ic');var c=IC[t];if(t==='stripe'){d.innerHTML=CARD_SVG}else if(!c){d.style.background='#2a2f3a';d.innerHTML=BANK_SVG}else{d.style.background=c[0];d.textContent=c[1];if(t==='wise')d.style.color='#163300'}return d}
+  function safeHref(u){return typeof u==='string'&&/^(https:\/\/|bitcoin:|lightning:|monero:|ethereum:|litecoin:|solana:|upi:\/\/)/i.test(u)?u:''}
+  function link(cls,lbl,hrefFn,onUse,blank){var a=el('a',cls,lbl);var hf=hrefFn;hrefFn=function(){return safeHref(hf())};a.href=hrefFn()||'#';if(blank){a.target='_blank';a.rel='noopener'}a.addEventListener('click',function(){a.href=hrefFn()||'#';if(onUse)onUse()});return a}
+  function kv(k,v){var d=el('div','kv');d.appendChild(el('span',null,k));d.appendChild(el('span',null,v));return d}
+  var prices=null,priceTried=false,priceCbs=[];
+  function getPrices(cb){if(priceTried){cb(prices);return}priceCbs.push(cb);if(priceCbs.length>1)return;
+    var ids=ms.map(function(m){return P[m.t].cg}).filter(Boolean).join(',');
+    fetch('https://api.coingecko.com/api/v3/simple/price?vs_currencies='+cur.toLowerCase()+'&ids='+ids).then(function(r){return r.ok?r.json():null}).then(function(j){prices=j}).catch(function(){prices=null}).then(function(){priceTried=true;var c=priceCbs;priceCbs=[];c.forEach(function(f){f(prices)})})}
+
+  /* ---- "went to pay" tracking: when the customer leaves to a wallet or payment page and comes back, offer to tell the seller in one tap ---- */
+  var went=null,notified=false,backBox=el('div');
+  function usedMethod(m){went=label(m);try{step(2)}catch(e){}}
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&went&&!notified)showBack()});
+  function showBack(){backBox.textContent='';var b=el('div','back');b.appendChild(el('h2',null,T.back+went+T.backQ));var go=el('button','btn p',T.backBtn);go.type='button';go.style.width='100%';var out=el('div');go.onclick=function(){tell(went,'','',out)};b.appendChild(go);b.appendChild(out);backBox.appendChild(b);backBox.scrollIntoView({block:'start'})}
+
+  /* ---- the message to the seller, sent from the customer's own phone ---- */
+  function tell(method,ref,name,out){
+    out.textContent='';
+    if(!rcValid()){out.appendChild(el('p','note',T.badContact));rcInput.focus();rcInput.scrollIntoView({block:'center'});return}
+    var chName=rc.ch==='wa'?'WhatsApp':rc.ch==='sms'?T.txt:'email';
+    var msg=T.msgHi+o.n+(memo?' ('+memo+')':'')+T.msgFor+money(bal)+T.msgWith+method+'.'+(ref?'\n'+T.msgRef+ref:'')+'\n'+T.msgSend+chName+T.msgTo+rc.v.trim()+(name?'\n'+T.msgName+name:'');
+    var dg=sPhone.replace(/\D/g,''),full=dg.length===10&&(cur==='USD'||cur==='CAD')?'1'+dg:dg,href='',note='';
+    if(sPhone&&rc.ch!=='mail'){href=rc.ch==='wa'?'https://wa.me/'+full+'?text='+encodeURIComponent(msg):'sms:'+sPhone+'?&body='+encodeURIComponent(msg);note=rc.ch==='wa'?T.viaWa:T.viaSms}
+    else if(sMail){href='mailto:'+encodeURIComponent(sMail)+'?subject='+encodeURIComponent((es?'Pago de factura #':'Invoice payment #')+o.n)+'&body='+encodeURIComponent(msg);note=T.viaMail}
+    else if(sPhone){href='https://wa.me/'+full+'?text='+encodeURIComponent(msg);note=T.viaWa}
+    notified=true;
+    /* phone alert to the seller (if they turned alerts on); the message below still goes out as before */
+    if(/^[0-9a-f]{32}$/.test(o.pn||'')&&window.OBRERO_CONFIG&&OBRERO_CONFIG.supabaseUrl)try{fetch(OBRERO_CONFIG.supabaseUrl+'/functions/v1/push',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({op:'paid',ch:o.pn,n:o.n,who:name,m:method,amt:money(bal)})}).catch(function(){})}catch(e){}
+    try{step(3)}catch(e){}
+    var dn=el('div','okdone');dn.innerHTML='<svg viewBox="0 0 28 28" fill="none" stroke="#3ddc97" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="12"/><path d="M8.5 14.5l3.6 3.6 7.4-7.6"/></svg>';dn.appendChild(el('span',null,es?'¡Listo! El vendedor recibirá tu aviso.':'Done! The seller will get your message.'));out.appendChild(dn);
+    if(href){out.appendChild(el('p','ok',note));location.href=href}
+    else{out.appendChild(el('p','small',T.noSeller));out.appendChild(el('div','mono',msg));out.appendChild(copyBtn(T.copy,msg))}
+  }
+
+  /* ---- page ---- */
+  app.textContent='';
+  var hero=el('div','hero rise'),who=el('div','who');var av=el('div','av',(seller||'?').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()||'$');
+  var wt=el('div');wt.appendChild(el('h1',null,seller||T.title));wt.appendChild(el('div','sub',T.inv+' #'+String(o.n).slice(0,20)));
+  /* 🟢 is the seller online now? (like WhatsApp). Only a time travels. */
+  if(/^[0-9a-f]{32}$/.test(o.ps||'')&&window.OBRERO_CONFIG&&OBRERO_CONFIG.supabaseUrl){var pres=el('div','live');pres.hidden=true;wt.appendChild(pres);
+    var presGet=function(){fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_doc',{method:'POST',headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.ps})}).then(function(r){return r.ok?r.json():null}).then(function(rows){
+      var d=null;try{d=rows&&rows[0]?JSON.parse(rows[0].doc):null}catch(e){}if(!d||d.v!==1||d.off||!(+d.at>0)){pres.hidden=true;return}
+      var ago=Math.max(0,Date.now()-(+d.at));pres.hidden=false;
+      if(d.on&&ago<150000){pres.className='live';pres.textContent=es?'En línea ahora':'Online now'}
+      else{var m=Math.round(ago/60000),h=Math.round(ago/36e5),dd=Math.round(ago/864e5);if(dd>14){pres.hidden=true;return}
+        pres.className='live off';pres.textContent=(es?'Activo hace ':'Active ')+(m<60?m+(es?' min':' min ago'):h<24?h+(es?' h':' h ago'):dd+(es?(dd>1?' días':' día'):(dd>1?' days ago':' day ago')))}}).catch(function(){})};
+    presGet();setInterval(function(){if(!document.hidden)presGet()},30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)presGet()})}who.appendChild(av);who.appendChild(wt);hero.appendChild(who);
+  var dueEl=el('div','due',money(0));hero.appendChild(dueEl);
+  (function(){var t0=null,d=700,rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm||!(bal>0)){dueEl.textContent=money(bal);return}
+    function f(ts){if(!t0)t0=ts;var k=Math.min(1,(ts-t0)/d),e=1-Math.pow(1-k,3);dueEl.textContent=money(bal*e);if(k<1)requestAnimationFrame(f);else dueEl.textContent=money(bal)}requestAnimationFrame(f)})();
+  if(memo){var mp=el('div','memo');mp.appendChild(el('span',null,T.memo));var mb=el('b',null,memo);mb.title=T.copy;mb.onclick=function(){if(navigator.clipboard)navigator.clipboard.writeText(memo).then(function(){toast2('✓ '+T.memo+' '+T.copied)},function(){})};mp.appendChild(mb);hero.appendChild(mp)}
+  app.appendChild(hero);
+  /* order summary: what is being paid, like a store checkout */
+  if(Array.isArray(o.it)&&o.it.length&&bal>0){var sm=el('div','card sum rise');sm.style.animationDelay='.06s';sm.appendChild(el('div','sumh',es?'Resumen de la factura':'Invoice summary'));
+    var num=function(v){v=+v;return isFinite(v)?v:0},rows=o.it.filter(function(r){return Array.isArray(r)}).slice(0,25),list=el('div');
+    rows.forEach(function(r,i){var ln=el('div','li');if(i>=4)ln.className='li more';var l=el('div');l.appendChild(el('div','ld',String(r[0]||'').slice(0,60)));var q=num(r[1]);l.appendChild(el('div','lq',(q%1?q.toFixed(2):String(q))+(r[2]?' '+String(r[2]).slice(0,8):'')));ln.appendChild(l);ln.appendChild(el('div','la',money(num(r[3]))));list.appendChild(ln)});
+    sm.appendChild(list);
+    if(rows.length>4||o.im){var mb=el('button','btn ghost',(es?'Ver todo (':'See all (')+(rows.length+(+o.im||0))+')');mb.type='button';mb.style.width='100%';mb.onclick=function(){sm.classList.add('open');mb.remove()};if(rows.length>4)sm.appendChild(mb)}
+    var tot=el('div','tots');function tl(k,v,c){var d=el('div','kv'+(c?' '+c:''));d.appendChild(el('span',null,k));d.appendChild(el('span',null,v));tot.appendChild(d)}
+    if(/^\d+(\.\d{1,2})?$/.test(String(o.dc||'')))tl(es?'Descuento':'Discount','−'+money(o.dc));
+    if(/^\d+(\.\d{1,2})?$/.test(String(o.tx||'')))tl(es?'Impuesto':'Tax',money(o.tx));
+    if(/^\d+(\.\d{1,2})?$/.test(String(o.tt||'')))tl('Total',money(o.tt));
+    if(/^\d+(\.\d{1,2})?$/.test(String(o.pd||'')))tl(es?'Ya pagado':'Already paid','−'+money(o.pd),'gr');
+    tl(es?'Saldo a pagar':'Balance due',money(bal),'big');
+    if(/^\d{4}-\d{2}-\d{2}$/.test(String(o.dd||''))){var dd=new Date(o.dd+'T12:00:00');tl(es?'Vence':'Due',dd.toLocaleDateString(es?'es-MX':'en-US',{month:'short',day:'numeric',year:'numeric'}),'sm')}
+    sm.appendChild(tot);app.appendChild(sm)}
+  var tb=trustBox(o);tb.classList.add('rise');tb.style.animationDelay='.08s';var sub=tb.querySelector('.trust-sub');if(sub){var mo=el('button','more',es?'por qué':'why');mo.type='button';mo.onclick=function(){tb.classList.toggle('open')};tb.insertBefore(mo,sub)}app.appendChild(tb);
+  var steps=el('div','steps rise');steps.style.animationDelay='.14s';var SN=[es?'Elige':'Choose',es?'Paga':'Pay',es?'Avisa':'Tell'],SE=[];
+  SN.forEach(function(n,i){if(i){var b=el('div','bar');b.appendChild(el('i'));steps.appendChild(b)}var s=el('div','s');s.appendChild(el('span','n',String(i+1)));s.appendChild(el('span',null,n));steps.appendChild(s);SE.push(s)});
+  function step(k){SE.forEach(function(s,i){s.className='s'+(i<k?' done':i===k?' on':'');if(i<k)s.firstChild.textContent='✓';else s.firstChild.textContent=String(i+1)});[].forEach.call(steps.querySelectorAll('.bar i'),function(b,i){b.style.width=i<k?'100%':'0'})}
+  if(/^[0-9a-f]{32}$/.test(o.ph||'')){var fl=el('a','btn',es?'📷 Ver fotos del trabajo':'📷 See job photos');fl.href=new URL('fotos.html',location.href).href.split(/[?#]/)[0]+'#t='+o.ph+'&l='+(es?'es':'en')+(/^[A-Za-z0-9_-]{43}$/.test(o.phk||'')?'&k='+o.phk:'');fl.target='_blank';fl.rel='noopener';fl.style.display='flex';fl.style.margin='10px 0';app.appendChild(fl)}
+  if(bal>0){app.appendChild(steps);step(0)}
+  if(!(bal>0)){var pf=el('div','trust good');pf.textContent=es?'✅ Pagada por completo. No debes nada en esta factura.':'✅ Paid in full. Nothing is due on this invoice.';app.appendChild(pf);app.appendChild(el('p','foot',T.foot));return}
+  if(!ms.length){app.appendChild(el('div','bad',T.none));return}
+  app.appendChild(backBox);
+
+  var rcard=el('div','card');rcard.appendChild(el('h2',null,T.rTitle));rcard.appendChild(el('div','small',T.rSub));
+  var seg=el('div','seg');seg.style.marginTop='8px';
+  var rcInput=el('input','in');rcInput.maxLength=120;rcInput.id='rc';var rcLbl=el('label','vh',T.phone);rcLbl.htmlFor='rc';
+  function paintRc(){rcInput.type=rc.ch==='mail'?'email':'tel';rcInput.placeholder=rc.ch==='mail'?T.email:T.phone;rcInput.autocomplete=rc.ch==='mail'?'email':'tel';rcLbl.textContent=rc.ch==='mail'?T.email:T.phone;rcInput.value=rc.v;
+    [].forEach.call(seg.children,function(c){c.setAttribute('aria-pressed',c.dataset.ch===rc.ch?'true':'false')});paintStripe()}
+  [['wa',T.wa],['sms',T.sms],['mail',T.mail]].forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.dataset.ch=x[0];b.onclick=function(){if(x[0]===rc.ch)return;var wasMail=rc.ch==='mail';rc.ch=x[0];if(x[0]==='mail'){rc.v=cE||(EMAIL.test(rc.v)?rc.v:'')}else if(wasMail){rc.v=cP||''}saveRc();paintRc();rcInput.focus()};seg.appendChild(b)});
+  rcInput.addEventListener('input',function(){rc.v=rcInput.value;saveRc();paintStripe()});
+  var f=el('div','field');f.appendChild(rcLbl);f.appendChild(rcInput);
+  rcard.appendChild(seg);rcard.appendChild(f);
+
+  app.appendChild(el('div','lbl',T.choose));
+  var stripeNotes=[];
+  function paintStripe(){stripeNotes.forEach(function(n){var em=rcEmail();n.className=em?'ok':'small';n.textContent=em?T.stripeRcpt+em+'.':T.stripeNo})}
+  var open=null;
+  function panelFor(m){var p=el('div','panel'),pr=P[m.t],use=function(){usedMethod(m)};
+    if(m.t==='stripe'){
+      if(uri(m)){var pb=link('paybtn','',function(){return uri(m)},function(){use();try{navigator.clipboard.writeText(bal.toFixed(2))}catch(e){}},true);
+        pb.innerHTML='<span class="pl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span><span class="pt"></span><span class="pa">→</span>';
+        pb.querySelector('.pt').textContent=(es?'Pagar ':'Pay ')+money(bal);p.appendChild(pb);
+        var sec=el('div','secure');sec.textContent=es?'Pago seguro con Stripe · Tarjeta, Apple Pay, Google Pay o banco':'Secure checkout by Stripe · Card, Apple Pay, Google Pay or bank';p.appendChild(sec)}
+      var row=el('div','row');row.style.justifyContent='center';var cb=copyBtn(T.copyAmt,bal.toFixed(2));cb.className='btn ghost';row.appendChild(cb);p.appendChild(row);var sn=el('p');stripeNotes.push(sn);p.appendChild(sn);paintStripe();return p}
+    if(pr.k==='fiat'){p.appendChild(kv(T.amount,money(bal)));p.appendChild(el('div','mono',m.v));var r2=el('div','row');r2.appendChild(copyBtn(m.t==='ach'?T.copy:T.copyAddr,m.v,use));r2.appendChild(copyBtn(T.copyAmt,bal.toFixed(2)));if(uri(m))r2.appendChild(link('btn p',(es?'Abrir ':'Open ')+pr.l,function(){return uri(m)},use,true));p.appendChild(r2);if(memo)p.appendChild(el('p','small',T.memo+': '+memo+'. '+T.memoHow));return p}
+    var box=el('div');p.appendChild(box);
+    function draw(amt,px){box.textContent='';var u=uri(m,amt);var q=qr(u||m.v);if(q)box.appendChild(q);
+      box.appendChild(kv(cur,money(bal)));box.appendChild(kv(pr.s||T.crypto,amt||'—'));if(px)box.appendChild(kv(T.price,money(px)+' / '+pr.s));
+      if(pr.st)box.appendChild(el('p','small',T.stableNote));if(m.net)box.appendChild(el('p','note',T.sendOnly+m.net+'.'));
+      if(!amt&&!pr.st&&pr.cg)box.appendChild(el('p','note',T.noPrice));
+      box.appendChild(el('div','mono',m.v));var row=el('div','row');row.appendChild(copyBtn(T.copyAddr,m.v,use));if(amt)row.appendChild(copyBtn(T.copyAmt,amt));
+      if(u&&!/^https?:/.test(u)&&m.t!=='bsv')row.appendChild(link('btn p',T.openWallet,function(){return u},use,false));box.appendChild(row);
+      if(memo)box.appendChild(el('p','small',T.memo+': '+memo+'. '+T.memoHow));
+      box.appendChild(el('p','small',es?'Los pagos en cripto no se pueden regresar. Si tienes duda de la dirección, confirma con el vendedor antes de enviar.':'Crypto payments cannot be reversed. If you have any doubt about the address, confirm with the seller before sending.'))}
+    if(pr.st){draw(cur==='USD'?bal.toFixed(2):null)}
+    else if(pr.cg){box.appendChild(el('p','small',T.loading));getPrices(function(j){var px=j&&j[pr.cg]&&j[pr.cg][cur.toLowerCase()];draw(px?(bal/px).toFixed(pr.dp):null,px||null)})}
+    else draw(null);
+    return p}
+  ms.sort(function(a,b){return (b.t==='stripe')-(a.t==='stripe')});
+  var sel=null,LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>';
+  ms.forEach(function(m,i){var pr=P[m.t];var b=el('button','opt rise'+(m.t==='stripe'?' main':''));b.style.animationDelay=(.05+i*.04)+'s';b.type='button';b.setAttribute('role','radio');b.setAttribute('aria-checked','false');
+    var lab=el('span','tx');lab.appendChild(document.createTextNode(m.t==='stripe'?T.card:(m.nm||pr.l)));if(m.t==='stripe'){lab.appendChild(el('span','badge',es?'Más fácil':'Easiest'));lab.appendChild(el('small',null,T.cardSub))}else if(pr.s)lab.appendChild(el('small',null,pr.s+(m.net?' · '+m.net:'')));else if(pr.k==='fiat')lab.appendChild(el('small',null,es?'Transferencia':'Transfer'));
+    b.appendChild(icon(m.t));b.appendChild(lab);b.appendChild(el('span','rd'));var holder=el('div');
+    b.onclick=function(){pick({m:m,b:b,h:holder})};
+    app.appendChild(b);app.appendChild(holder)});
+  function pick(x){if(sel&&sel.b!==x.b){sel.b.setAttribute('aria-checked','false');sel.h.textContent=''}if(open&&open.b!==x.b){open.h.textContent=''}sel=x;open={b:x.b,h:x.h,m:x.m};x.b.setAttribute('aria-checked','true');x.shown=!!x.h.firstChild;paintBar()}
+  /* bottom bar */
+  var bar=el('div','paybar'),bin=el('div','in2'),bb=el('button');bb.type='button';var prot=el('div','prot');
+  prot.innerHTML='🛡️ <span></span>';prot.lastChild.textContent=es?'Tu pago va directo al vendedor. La app nunca toca tu dinero.':'Your payment goes straight to the seller. The app never touches your money.';
+  bin.appendChild(bb);bin.appendChild(prot);bar.appendChild(bin);document.body.appendChild(bar);
+  function setBB(lock,txt){bb.innerHTML=lock?LOCK:'';bb.appendChild(document.createTextNode(txt))}
+  function paintBar(){if(!sel){bb.disabled=true;setBB(true,(es?'Pagar ':'Pay ')+money(bal));return}bb.disabled=false;var m=sel.m,nm=label(m);
+    if(m.t==='stripe')setBB(true,(es?'Pagar ':'Pay ')+money(bal)+(es?' con tarjeta':' by card'));
+    else if(!sel.shown)setBB(false,(es?'Pagar con ':'Pay with ')+(m.nm||P[m.t].l));
+    else setBB(false,'✓ '+(es?'Ya pagué con ':'I paid with ')+(m.nm||P[m.t].l))}
+  bb.onclick=function(){if(!sel)return;var m=sel.m;
+    if(m.t==='stripe'){var u=safeHref(uri(m));if(!u){sel.h.appendChild(panelFor(m));return}usedMethod(m);try{navigator.clipboard.writeText(bal.toFixed(2))}catch(e){}window.open(u,'_blank','noopener');return}
+    if(!sel.shown){stripeNotes=[];sel.h.appendChild(panelFor(m));sel.shown=true;paintBar();setTimeout(function(){sel.b.scrollIntoView({behavior:'smooth',block:'start'})},60);return}
+    went=label(m);if(paid.isConnected)paid.click();var pb=document.getElementById('paidBox');if(pb)pb.scrollIntoView({behavior:'smooth',block:'center'})};
+  var rl=el('div','lbl',es?'Después de pagar':'After you pay');rl.style.marginTop='18px';app.appendChild(rl);app.appendChild(rcard);
+  (function(){var o=app.querySelector('.opt');if(o)o.click()})(); /* the easiest method is picked from the start */
+  /* once an item has slid in, drop the entrance class so other effects (like the card button glow) can run */
+  app.addEventListener('animationend',function(e){if(e.animationName==='rise')e.target.classList.remove('rise')});
+
+  /* ---- "I already paid": method + optional reference and name; the receipt contact comes from the card above ---- */
+  var paid=el('button','btn',T.paid);paid.type='button';paid.style.marginTop='8px';paid.style.width='100%';
+  paid.onclick=function(){var box=el('div','panel');box.id='paidBox';box.style.marginTop='8px';
+    var how=el('select','in');ms.forEach(function(m){var t=label(m);var op=el('option',null,t);op.value=t;if((went&&t===went)||(!went&&open&&open.m===m))op.selected=true;how.appendChild(op)});
+    function field(lbl,input){var w=el('div','field');var l=el('label',null,lbl);var id='f'+Math.random().toString(36).slice(2,8);l.htmlFor=id;input.id=id;w.appendChild(l);w.appendChild(input);return w}
+    box.appendChild(field(T.how,how));var ref=el('input','in');ref.maxLength=120;ref.autocapitalize='off';ref.spellcheck=false;box.appendChild(field(T.ref,ref));
+    var nm=el('input','in');nm.maxLength=60;nm.autocomplete='name';box.appendChild(field(T.name,nm));
+    var go=el('button','btn p',T.tell);go.type='button';go.style.width='100%';go.style.marginTop='6px';var out=el('div');
+    go.onclick=function(){tell(how.value,ref.value.trim().slice(0,120),nm.value.trim().slice(0,60),out)};box.appendChild(go);box.appendChild(out);
+    paid.replaceWith(box)};
+  app.appendChild(paid);
+  app.appendChild(el('p','foot',T.foot));
+  paintRc();
+  }
+})();
+</script>
+<p id="legalFoot" style="text-align:center;font-size:12px;color:#7d8590;margin:18px 0 26px;font-family:system-ui,sans-serif"></p>
+<script>
+/* terms, privacy and a way to report a scam, on every public page */
+setTimeout(function(){var es=document.documentElement.lang==='es',f=document.getElementById('legalFoot');if(!f)return;var u='legal.html?l='+(es?'es':'en');
+  f.innerHTML='<a href="'+u+'#terms" target="_blank" rel="noopener" style="color:inherit">'+(es?'Términos':'Terms')+'</a> · <a href="'+u+'#privacy" target="_blank" rel="noopener" style="color:inherit">'+(es?'Privacidad':'Privacy')+'</a> · <a href="'+u+'#report" target="_blank" rel="noopener" style="color:inherit">'+(es?'⚑ Reportar abuso':'⚑ Report abuse')+'</a>'},600);
+</script>
+</body>
+</html>
