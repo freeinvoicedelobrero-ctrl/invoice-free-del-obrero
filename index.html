@@ -174,7 +174,9 @@ textarea.in{min-height:84px;resize:vertical}
 .bellbtn{position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center}.bellbtn svg{width:24px;height:24px}.bellbtn .bdg{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad,#e5484d);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
 #langBtn{display:flex;gap:2px;padding:3px;border:1px solid var(--line,#333);border-radius:999px;font-size:13px;font-weight:700}#langBtn .lp{padding:4px 9px;border-radius:999px;color:var(--muted,#888)}#langBtn .lp.on{background:#fff;color:#000}
 .edtabs{margin-top:12px}
-.btn svg{width:20px;height:20px;flex:none}.cpick{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;font:inherit}.cpick svg{width:18px;height:18px;flex:none;opacity:.6}.cpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpick .ph{opacity:.55}.btns .btn{display:flex;align-items:center;justify-content:center;gap:8px}.btns .btn svg{width:20px;height:20px;flex:none}
+.btn svg{width:20px;height:20px;flex:none}.qas{display:flex;gap:8px;overflow-x:auto;margin:12px 0 4px;padding-bottom:2px}.qa{flex:1 0 auto;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;text-decoration:none;font-size:12.5px;font-weight:600}.qa span{font-size:20px;line-height:1}
+.qps{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}.qp{flex:none;display:flex;flex-direction:column;gap:2px;text-align:left;min-width:140px;max-width:200px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:inherit;font:inherit}.qp b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qp span{font-size:13px}
+.cpick{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;font:inherit}.cpick svg{width:18px;height:18px;flex:none;opacity:.6}.cpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpick .ph{opacity:.55}.btns .btn{display:flex;align-items:center;justify-content:center;gap:8px}.btns .btn svg{width:20px;height:20px;flex:none}
 .paper{background:#fff;color:#111;border-radius:6px;overflow:hidden;margin:14px 0;font-size:13px;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 .paper .ph{background:#222;color:#fff;padding:16px;display:flex;justify-content:space-between;gap:10px}
 .paper .pco{font-weight:700;font-size:17px}.paper .ph .psm{color:#ddd}
@@ -548,7 +550,7 @@ function docRow(d,opts={}){
   const c=calc(d),s=status(d),j=jobOf(d);
   const pre=d.kind==='estimate'?'EST ':'#';
   const amt=d.kind==='estimate'||s==='paid'?c.total:c.balance;
-  const line2=[fdate(d.date),dueText(d)].filter(Boolean).join('. ')+(d.viewedAt&&s!=='paid'&&d.kind!=='estimate'?' · 👀 '+rt('Abierta','Opened'):'');
+  const line2=[fdate(d.date),dueText(d)].filter(Boolean).join('. ')+(isLive(d)&&s!=='paid'?' · 🟢 '+rt('Viendo ahora','Viewing now'):d.viewedAt&&s!=='paid'&&d.kind!=='estimate'?' · 👀 '+rt('Abierta','Opened'):'');
   const jobLine=opts.showJob&&j?`<div class="t2">${esc(j.name)}${j.address?' · '+esc(j.address.split(',')[0]):''}</div>`:'';
   const flown=s!=='unsent'&&s!=='draft';
   const plane=`<span class="plane ${flown?'on':''}" aria-hidden="true"><svg viewBox="0 0 48 32"><path class="trail" d="M2 28 C14 26 22 20 30 12"/><path class="pl" d="M27 9 L46 2 L37 21 L33 14 Z M33 14 L46 2"/></svg></span>`;
@@ -589,7 +591,7 @@ function vMore(){
   ${sec(t('secCashflow'),it('walletOpen',t('wallet'),esc(t('walletHeader')))+it('wpOpen',rt('👷 Pagos a trabajadores','👷 Worker payments'),wpOwe()?rt('Por pagar: ','To pay: ')+money(wpOwe()):rt('Paga a subs y trabajadores, con recibo firmado','Pay subs and workers, with a signed receipt')))}
   ${sec(t('secItems'),it('recurOpen',rt('Facturas recurrentes','Recurring invoices'))+it('savedItems',t('savedItems'))+it('expensesOpen',t('expenses'),expMonth?t('thisMonth')+': '+money(expMonth):''))}
   ${sec(t('secInsights'),it('moneyOpen',rt('💵 Mi dinero','💵 My money'),rt('Cuánto ganas de verdad, por trabajo','What you really earn, by job'))+it('reports',t('reports'))+it('aiOpen',rt('🤖 Usar con tu asistente de IA','🤖 Use with your AI assistant'),rt('Dicta el trabajo y te arma la factura','Describe the job, get the invoice ready')))}
-  ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
+  ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(menuCloudOK()?it('liveToggle','🟢 '+rt('Mostrar cuando estoy en línea','Show when I am online'),S.profile.showOnline===false?rt('Apagado · tus clientes no lo ven','Off · customers do not see it'):rt('Prendido · tus clientes ven el puntito verde','On · customers see the green dot')):'')+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
   ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about'))+it('legalOpen',rt('Términos y privacidad','Terms & privacy'),rt('Reportar abuso','Report abuse')))}
   </div>
   <div class="group"><div class="gl">${t('language')}</div><div class="seg"><button data-act="setLang" data-v="es" aria-pressed="${lang==='es'}">Español</button><button data-act="setLang" data-v="en" aria-pressed="${lang==='en'}">English</button></div></div>
@@ -976,7 +978,7 @@ function docDetail(id){return{live:true,pay:true,chk(){const d=S.docs[id];if(d&&
   ${docSteps(d)}
   ${docActions(d)}
   <div class="group"><div class="kv"><span>${t('billTo')}</span><span>${esc(cl.name||'—')}</span></div>
-  ${j?`<div class="kv"><span>${t('job')}</span><span>${esc(j.name)}</span></div>`:''}
+  ${j?`<div class="kv"><span>${t('job')}</span><span><button class="linkbtn" style="padding:0;justify-content:flex-end" data-act="jobFile" data-id="${j.id}">📁 ${esc(j.name)} ›</button></span></div>`:''}
   ${j&&j.address?`<div class="kv"><span>${t('jobSite')}</span><span>${esc(j.address)}<br><a class="linkbtn" style="padding:4px 0" href="${mapsURL(j.address)}" target="_blank" rel="noopener">${ic('pin')} ${t('openMaps')}</a></span></div>`:''}
   <div class="kv"><span>${t('date')}</span><span>${fdate(d.date)}</span></div>
   ${isEst?'':`<div class="kv"><span>${t('dueDate')}</span><span>${fdate(c.due)}</span></div>`}</div>
@@ -1321,6 +1323,63 @@ function startContactReview(list){
   if(pickedContacts.length===1&&C){const c=pickedContacts[0];C.name=c.name;C.mobile=c.mobile||'';C.emails=c.emails&&c.emails.length?c.emails:[''];C.address=c.address||'';redrawSheet();return}
   showSheet(contactsReview());
 }
+/* ---------- 📁 Files for people: each client and each worker gets one screen with everything and quick actions ---------- */
+function quickContact(phone,email,addr){const ph=String(phone||'').replace(/[^\d+]/g,'');const b=(href,ico,l,ext)=>`<a class="qa" href="${esc(href)}"${ext?' target="_blank" rel="noopener"':''}><span>${ico}</span>${esc(l)}</a>`;
+  const out=[];if(ph.length>=7){out.push(b('tel:'+ph,'📞',rt('Llamar','Call')));out.push(b('https://wa.me/'+(ph.replace(/^\+/,'').length===10?'1':'')+ph.replace(/^\+/,''),'💬','WhatsApp',1));out.push(b('sms:'+ph,'✉️',rt('Mensaje','Text')))}
+  if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email||''))out.push(b('mailto:'+email,'📧','Email'));if(addr)out.push(b(mapsURL(addr),'📍',rt('Mapa','Map'),1));
+  return out.length?`<div class="qas">${out.join('')}</div>`:''}
+/* the client's jobs as files */
+function clientJobsHTML(id){const js=Object.values(S.jobs).filter(j=>j.clientId===id);if(!js.length)return '';
+  const rows=js.map(j=>{const f=jobFileData(j.id),owed=r2(f.billed-f.collected);return {j,f,owed}}).sort((a,b)=>b.owed-a.owed||String(b.j.name).localeCompare(String(a.j.name)));
+  return `<div class="gl" style="margin:18px 0 8px">📁 ${rt('Trabajos','Jobs')} (${js.length})</div><div class="list">${rows.map(({j,f,owed})=>`<button class="row" data-act="jobFile" data-id="${j.id}"><div class="main"><div class="t1">📁 ${esc(j.name)}</div><div class="t2">${esc(j.address||'')}${f.wps.length?` · 👷 ${f.wps.length}`:''}</div></div><div class="amt num"><div class="a1 ${owed>0.005?'red':''}">${money(owed)}</div><div class="small">${rt('Ganancia ','Profit ')+money(f.profit)}</div></div></button>`).join('')}</div>`}
+/* friendly payment reminder with the pay link of each unpaid invoice */
+async function clientRemind(id){const c=S.clients[id];if(!c)return;const ds=invoicesAll().filter(d=>d.clientId===id&&calc(d).balance>0.005).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  if(!ds.length){toast(rt('Este cliente no debe nada','This client owes nothing'));return}
+  toast(rt('Preparando…','Preparing…'));for(const d of ds.slice(0,6)){try{await ensurePayShort(d)}catch(e){}}
+  const first=(c.name||'').split(/[\s-]+/)[0],co=S.profile.company||'',owed=ds.reduce((s,d)=>s+calc(d).balance,0);
+  const lines=ds.slice(0,6).map(d=>{const l=payLink(d);return `#${d.number} · ${money(calc(d).balance)}${status(d)==='overdue'?rt(' (vencida)',' (overdue)'):''}${l?'\n'+l:''}`}).join('\n\n');
+  const txt=rt(`Hola ${first}, un recordatorio amable de ${co}: tienes ${money(owed)} pendiente${ds.length>1?` en ${ds.length} facturas`:''}.\n\n${lines}\n\n¡Gracias!`,`Hi ${first}, a friendly reminder from ${co}: you have ${money(owed)} pending${ds.length>1?` on ${ds.length} invoices`:''}.\n\n${lines}\n\nThank you!`);
+  const ph=String(c.mobile||'').replace(/[^\d+]/g,'');REMIND_TXT=txt;
+  popCard(`<div style="padding:14px 18px 6px"><b style="font-size:17px">⏰ ${rt('Recordar pago a ','Payment reminder to ')+esc(first)}</b><p class="small" style="margin:6px 0 0;white-space:pre-wrap;max-height:30vh;overflow:auto">${esc(txt)}</p></div>
+   ${ph?`<a class="mi" href="https://wa.me/${esc((ph.replace(/^\+/,'').length===10?'1':'')+ph.replace(/^\+/,''))}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a><a class="mi" href="sms:${esc(ph)}?&body=${encodeURIComponent(txt)}">${rt('Mensaje de texto','Text message')}</a>`:''}
+   <button class="mi" data-act="remindCopy">${rt('Copiar mensaje','Copy message')}</button><button class="mi" data-act="closeMore">${t('cancel')}</button>`)}
+let REMIND_TXT='';
+function wkSignLinks(id,ids){const k=S.workers[id];if(!k)return;const ws=ids.map(x=>S.wpays[x]).filter(Boolean);const tot=ws.reduce((s,w)=>s+(+w.paid.amt||0),0),first=(k.name||'').split(' ')[0];
+  const txt=rt(`Hola ${first}, ya te pagué ${money(tot)}. Confirma aquí cada trabajo:\n\n`,`Hi ${first}, I paid you ${money(tot)}. Please confirm each job here:\n\n`)+ws.map(w=>{const j=wpJob(w);return `WP-${w.num}${j?' · '+j.name:''} · ${money(w.paid.amt)}\n${wpLink(w)}`}).join('\n\n');
+  REMIND_TXT=txt;const ph=String(k.phone||'').replace(/[^\d+]/g,'');
+  popCard(`<div style="padding:14px 18px 6px"><b style="font-size:17px">✍ ${rt('Que firme de recibido','Ask them to sign')}</b><p class="small" style="margin:6px 0 0">${rt('Un solo mensaje con el link de cada trabajo.','One message with the link of each job.')}</p></div>
+   ${ph?`<a class="mi" href="https://wa.me/${esc((ph.replace(/^\+/,'').length===10?'1':'')+ph.replace(/^\+/,''))}?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a><a class="mi" href="sms:${esc(ph)}?&body=${encodeURIComponent(txt)}">${rt('Mensaje de texto','Text message')}</a>`:''}
+   <button class="mi" data-act="remindCopy">${rt('Copiar mensaje','Copy message')}</button><button class="mi" data-act="closeMore">${t('cancel')}</button>`)}
+
+/* worker file */
+let wkTab='pays';
+function workerFile(id){return{live:true,render(){
+  const k=S.workers[id];if(!k)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
+  const yr=todayISO().slice(0,4),ws=wpList().filter(w=>w.workerId===id),open=ws.filter(w=>!w.paid);
+  const owe=r2(open.reduce((s,w)=>s+wpCalc(w).total,0)),paidYr=r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0));
+  const jobs=[...new Set(ws.map(w=>w.jobId).filter(j=>j&&S.jobs[j]))].map(j=>S.jobs[j]);
+  const pt=k.payout;
+  return sheetHead('👷 '+k.name,{right:`<button class="textbtn" data-act="wkEdit" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
+  <div class="cards" style="margin-top:14px"><div class="card ${owe>0.005?'bad':''}"><span class="lbl">${rt('Le debes','You owe')}</span><span class="val num">${money(owe)}</span></div><div class="card good"><span class="lbl">${rt('Pagado en ','Paid in ')+yr}</span><span class="val num">${money(paidYr)}</span></div></div>
+  ${quickContact(k.phone,k.email,'')}
+  <div class="group">${pt?`<div class="kv"><span>${rt('Cobra por','Gets paid by')}</span><span>${esc(wpmName(pt.m))}${pt.v?`<br><button class="linkbtn" style="padding:0;justify-content:flex-end;overflow-wrap:anywhere" data-act="wkCopyPay" data-id="${id}">⧉ ${esc(pt.v)}</button>`:''}</span></div>`:`<div class="kv"><span>${rt('Cobra por','Gets paid by')}</span><span class="small">${rt('Lo pone él en el link','They add it in the link')}</span></div>`}
+   <div class="kv"><span>W-9</span><span>${k.w9?'✓ '+rt('Recibido','On file'):`<button class="linkbtn" style="padding:0;justify-content:flex-end" data-act="wkW9" data-id="${id}">${rt('Marcar recibido','Mark on file')}</button>`}</span></div></div>
+  <div class="btns"><button class="btn primary" data-act="wkNewPay" data-id="${id}">+ ${rt('Nuevo pago','New payment')}</button>${open.length>1?`<button class="btn" data-act="wkPayAll" data-id="${id}">💵 ${rt('Pagar todo ','Pay all ')+money(owe)}</button>`:''}</div>
+  <div class="chips" style="margin-top:14px"><button class="chip" data-act="wkTab" data-v="pays" aria-pressed="${wkTab==='pays'}">${rt('Pagos','Payments')} (${ws.length})</button><button class="chip" data-act="wkTab" data-v="jobs" aria-pressed="${wkTab==='jobs'}">📁 ${rt('Trabajos','Jobs')} (${jobs.length})</button></div>
+  ${wkTab==='jobs'?(jobs.length?`<div class="list">${jobs.map(j=>{const mine=ws.filter(w=>w.jobId===j.id).reduce((s,w)=>s+(w.paid?+w.paid.amt:wpCalc(w).total),0);return `<button class="row" data-act="jobFile" data-id="${j.id}"><div class="main"><div class="t1">📁 ${esc(j.name)}</div><div class="t2">${esc(clientName(j.clientId))}${j.address?' · '+esc(j.address):''}</div></div><div class="amt num"><div class="a1">${money(mine)}</div></div></button>`}).join('')}</div>`:`<div class="empty">${t('noData')}</div>`)
+   :(ws.length?`<div class="list">${ws.map(w=>{const c=wpCalc(w),j=wpJob(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">WP-${w.num}${j?' · '+esc(j.name):''}</div><div class="t2">${fdate(w.date)}</div><div style="margin-top:4px">${wpBadge(wpStatus(w))}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`}).join('')}</div>`:`<div class="empty">${t('noData')}</div>`)}
+  </div>`}}}
+function wkPayAllPop(id){const k=S.workers[id];if(!k)return;const open=wpList().filter(w=>w.workerId===id&&!w.paid);const tot=r2(open.reduce((s,w)=>s+wpCalc(w).total,0)),pt=k.payout;
+  const href=pt?wpPayLink(pt,tot.toFixed(2),'WP '+open.map(w=>w.num).join(',')):'';
+  popCard(`<div style="padding:16px 18px"><b style="font-size:17px">💵 ${rt('Pagar todo a ','Pay all to ')+esc(k.name)}</b>
+   <div style="font-size:30px;font-weight:800;margin:6px 0" class="num">${money(tot)}</div>
+   <div class="small">${open.map(w=>{const j=wpJob(w);return `WP-${w.num}${j?' · '+esc(j.name):''} · ${money(wpCalc(w).total)}`}).join('<br>')}</div>
+   ${pt?`<p class="small" style="margin:10px 0 0">${rt('Cobra por','Gets paid by')} <b>${esc(wpmName(pt.m))}</b>${pt.v?' · '+esc(pt.v):''}</p>`:''}
+   <div class="grid2" style="margin-top:12px"><div class="field"><label for="wpa-d">${t('date')}</label><input class="in" id="wpa-d" type="date" value="${todayISO()}"></div><div class="field"><label for="wpa-m">${rt('Cómo','How')}</label><select class="in" id="wpa-m">${Object.keys(WPM).map(x=>`<option value="${x}" ${pt&&pt.m===x?'selected':''}>${esc(wpmName(x))}</option>`).join('')}</select></div></div>
+   <div class="field"><label for="wpa-r">${rt('Número de confirmación (opcional)','Confirmation number (optional)')}</label><input class="in" id="wpa-r" maxlength="60"></div>
+   <p class="small" style="margin:0 0 10px">${rt('Le haces un solo pago desde tu app o banco. Cada trabajo queda con su gasto.','You send one payment from your own app or bank. Each job keeps its own cost.')}</p>
+   ${href?`<a class="btn" style="margin-bottom:8px" href="${esc(href)}" target="_blank" rel="noopener" data-keep="1">↗ ${rt('Abrir ','Open ')+esc(wpmName(pt.m))}</a>`:''}
+   <button class="btn primary" data-act="wkPayAllSave" data-id="${id}">✓ ${rt('Ya le pagué todo','I paid it all')}</button></div>`)}
 function clientDetail(id){return{live:true,render(){
   const c=S.clients[id];if(!c)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
   const tt=clientTotals(id);
@@ -1336,8 +1395,12 @@ function clientDetail(id){return{live:true,render(){
   return sheetHead(c.name,{right:`<button class="textbtn" data-act="editClient" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
   <div class="cards" style="margin-top:14px"><div class="card"><span class="lbl">${t('invoiced')}</span><span class="val num">${money(tt.inv)}</span></div><div class="card good"><span class="lbl">${t('totalPaid')}</span><span class="val num">${money(tt.paid)}</span></div><div class="card ${tt.owed>0?'bad':''}"><span class="lbl">${t('owes')}</span><span class="val num">${money(tt.owed)}</span></div><div class="card"><span class="lbl">${t('openJobs')}</span><span class="val num">${jobsOpen}</span></div></div>
   ${invoicesAll().some(d=>d.clientId===id)?`<button class="btn" style="width:100%;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center" data-act="stmtOpen" data-id="${id}"><span>📄 ${rt('Estado de cuenta','Statement')}</span><span class="small" style="opacity:.8">${tt.owed>0.005?rt('Cobrar ','Collect ')+money(tt.owed):rt('Al corriente ✓','All paid ✓')} ›</span></button>`:''}
+  ${quickContact(c.mobile,(c.emails||[]).find(Boolean),c.address)}
   <div class="group">${c.mobile?`<div class="kv"><span>${t('mobile')}</span><span>${esc(c.mobile)}</span></div>`:''}${(c.emails||[]).filter(Boolean).map(e=>`<div class="kv"><span>${t('email')}</span><span>${esc(e)}</span></div>`).join('')}${c.address?`<div class="kv"><span>${t('address')}</span><span style="white-space:pre-wrap">${esc(c.address)}</span></div>`:''}</div>
   <div class="btns"><button class="btn primary" data-act="newInvoiceFor" data-id="${id}">${t('newInvoice')}</button><button class="btn" data-act="newEstimateFor" data-id="${id}">${t('newEstimate')}</button></div>
+  <div class="btns" style="margin-top:8px"><button class="btn" data-act="jobNew" data-id="${id}">📁 ${rt('Nuevo trabajo','New job')}</button>${tt.owed>0.005?`<button class="btn" data-act="clientRemind" data-id="${id}">⏰ ${rt('Recordar pago','Remind')}</button>`:''}</div>
+  ${clientJobsHTML(id)}
+  <div class="gl" style="margin:18px 0 8px">🧾 ${rt('Facturas y presupuestos','Invoices and estimates')}</div>
   <input class="search" id="cq" type="search" placeholder="${t('search')}" value="${esc(clientQuery)}">
   <div class="chips">${chips.map(([k,l])=>`<button class="chip" data-act="clientFilter" data-v="${k}" aria-pressed="${clientFilter===k}">${t(l)}</button>`).join('')}</div>
   <label class="check"><input type="checkbox" data-act="groupJob" ${groupJob?'checked':''}> ${t('groupByJob')}</label>
@@ -1861,6 +1924,28 @@ async function receiptPDF(d,pid){
 /* 👀 "Opened": the pay page tells the app once, the first time the customer opens the invoice. Only the time travels. */
 function viewTokOf(d){if(!/^[0-9a-f]{32}$/.test(d.viewTok||'')){d.viewTok=newTok();const real=S.docs[d.id];if(real&&real!==d){real.viewTok=d.viewTok}if(real)persist()}if(!viewMine.has(d.viewTok)){viewMine.add(d.viewTok);try{localStorage.setItem('obrero-v-'+d.viewTok,'me')}catch(e){}}return d.viewTok}
 const viewMine=new Set();
+/* 🟢 Live, like WhatsApp: customers see when you are online (you can turn it off), and you see when a customer has your invoice open right now. Only a time travels. */
+function presTok(){const p=S.profile;if(!/^[0-9a-f]{32}$/.test(p.presTok||'')||!/^[0-9a-f]{32}$/.test(p.presSec||'')){p.presTok=newTok();p.presSec=newTok();persist()}return p.presTok}
+let presLast=0,presState='';
+async function presBeat(on){if(!menuCloudOK())return;const p=S.profile;
+  if(p.showOnline===false){if(p.presTok&&presState!=='off'){presState='off';try{await menuRpc('sign_offer',{p_tok:p.presTok,p_secret:p.presSec,p_doc:JSON.stringify({v:1,off:1})})}catch(e){}}return}
+  presTok();if(on&&presState==='on'&&Date.now()-presLast<55000)return;presState=on?'on':'away';presLast=Date.now();
+  try{await menuRpc('sign_offer',{p_tok:p.presTok,p_secret:p.presSec,p_doc:JSON.stringify({v:1,on:on?1:0,at:Date.now()})})}catch(e){presState=''}}
+function liveTokOf(d){if(!/^[0-9a-f]{32}$/.test(d.liveTok||'')||!/^[0-9a-f]{32}$/.test(d.liveSec||'')){d.liveTok=newTok();d.liveSec=newTok();const real=S.docs[d.id];if(real&&real!==d){real.liveTok=d.liveTok;real.liveSec=d.liveSec}if(real)persist()}
+  if(!viewMine.has('l'+d.liveTok)){viewMine.add('l'+d.liveTok);try{localStorage.setItem('obrero-l-'+d.liveTok,'me')}catch(e){}}return d.liveTok}
+const LIVE={};let livePolling=false;
+const isLive=d=>!!(d&&LIVE[d.id]&&LIVE[d.id].on);
+async function pollLive(){if(document.hidden||!menuCloudOK()||livePolling)return;livePolling=true;let changed=false;
+  try{const now=Date.now();const list=Object.values(S.docs).filter(d=>d.kind!=='estimate'&&d.liveTok&&d.viewedAt&&status(d)!=='paid'&&now-Date.parse(d.viewedAt)<3*864e5).sort((a,b)=>String(b.viewedAt).localeCompare(String(a.viewedAt))).slice(0,8);
+    for(const d of list){try{const rows=await menuRpc('sign_doc',{p_tok:d.liveTok});const r=rows&&rows[0];if(!r)continue;const o=JSON.parse(r.doc);if(!o||o.v!==1)continue;
+      const prev=LIVE[d.id],at=Math.min(+o.at||0,Date.now()+6e4);const on=!!o.on&&(Date.now()-at<100000||(prev&&prev.at!==at));
+      if(!prev||prev.on!==on){changed=true;if(on)toast('🟢 '+clientName(d.clientId)+rt(' está viendo la factura #',' is viewing invoice #')+d.number)}
+      LIVE[d.id]={on,at}}catch(e){}}}finally{livePolling=false}
+  if(changed){try{render();if(stack.length&&stack[stack.length-1].live)redrawSheet()}catch(e){}}}
+setInterval(()=>{if(!document.hidden){presBeat(true);pollLive()}},40000);
+setTimeout(()=>{presBeat(true);pollLive()},3000);
+document.addEventListener('visibilitychange',()=>{presBeat(!document.hidden);if(!document.hidden)setTimeout(pollLive,1500)});
+
 const viewPulling={};
 async function pullViews(){if(!menuCloudOK())return;
   const list=Object.values(S.docs).filter(d=>d.kind!=='estimate'&&d.sent&&d.viewTok&&!d.viewedAt&&status(d)!=='paid').sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,40);
@@ -1869,9 +1954,9 @@ async function pullViews(){if(!menuCloudOK())return;
       let at='';try{const o=JSON.parse(r.data);if(o&&o.v===1)at=String(o.at||'')}catch(e){}
       const tm=Date.parse(at);const real=S.docs[d.id];if(!real||real.viewedAt)continue;
       real.viewedAt=isNaN(tm)||tm>Date.now()+864e5?new Date().toISOString():new Date(tm).toISOString();real.updatedAt=Date.now();commit();
-      addAlert('view:'+d.id,'👀',clientName(real.clientId)+rt(' abrió la factura #',' opened invoice #')+real.number,'');
+      setTimeout(pollLive,500);addAlert('view:'+d.id,'👀',clientName(real.clientId)+rt(' abrió la factura #',' opened invoice #')+real.number,'');
     }catch(e){}finally{delete viewPulling[d.id]}}}
-function openedText(d){if(!d.viewedAt)return '';const t=new Date(d.viewedAt);return rt('Abierta ','Opened ')+t.toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
+function openedText(d){if(isLive(d))return '🟢 '+rt('Viendo ahora','Viewing now');if(!d.viewedAt)return '';const t=new Date(d.viewedAt);return rt('Abierta ','Opened ')+t.toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function payData(d){
   const c=calc(d);const rank=m=>m.type==='stripe'?0:PRESETS[m.type]?.fiat?1:2;
   const ms=enabledMethods().filter(m=>PRESETS[m.type]?.ach||(payAddress(m,d)||'').trim()).sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)).map(m=>{
@@ -1883,7 +1968,7 @@ function payData(d){
    if(it.length){o.it=it;o.tt=r2(c.total).toFixed(2);if(c.paid>0.005)o.pd=r2(c.paid).toFixed(2);if(c.disc)o.dc=r2(c.disc).toFixed(2);if(c.tax)o.tx=r2(c.tax).toFixed(2);o.dd=c.due;if(d.items.length>it.length)o.im=d.items.length-it.length}}if(photosShared(d)){o.ph=d.photoTok;if(d.photoEK)o.phk=d.photoEK}if(pushCh())o.pn=pushCh();
   const ph=(S.profile.phone||'').replace(/[^\d+]/g,'');if(ph)o.p=ph;
   /* the customer's own contact, to prefill where the receipt goes */
-  const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;o.vt=viewTokOf(d);const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
+  const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;o.vt=viewTokOf(d);if(menuCloudOK()){o.lt=liveTokOf(d);o.ls=d.liveSec;if(S.profile.showOnline!==false)o.ps=presTok()}const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
   return o;
 }
 function payLink(d){if(!d||d.kind==='estimate')return '';const o=payData(d);if(!o.m.length||+o.b<=0)return '';const base=new URL('pay.html',location.href).href.split(/[?#]/)[0];
@@ -1952,11 +2037,39 @@ function sealRow(d){if(!d||d.kind==='estimate'||!menuCloudOK())return '';
   if(sealOk(d))return `<div class="group"><div class="kv"><span>${rt('Sello BSV','BSV seal')}</span><span style="color:var(--green,#3ddc97)">✓ ${new Date(d.seal.at).toLocaleDateString(lang==='es'?'es-MX':'en-US')}${d.seal.net==='test'?' · testnet':''}</span></div><a class="btn" style="margin-top:8px" href="${esc(sealLink(d,true))}" target="_blank" rel="noopener">${rt('Verificar sello','Verify seal')}</a></div>`;
   return `<div class="group"><div class="kv"><span>${rt('Sello BSV','BSV seal')}</span><span class="small">${d.seal?rt('Cambió después del sello','Changed after sealing'):rt('Sin sellar','Not sealed')}</span></div><button class="btn" style="margin-top:8px" data-act="sealNow" data-id="${d.id}">${rt('Sellar en Bitcoin SV','Seal on Bitcoin SV')}</button></div>`}
 /* ---------- reports ---------- */
+/* ---------- 📁 Job file: everything about one job in one place — invoices, who did the work and their pay, expenses, profit ---------- */
+function jobFileData(jid){
+  const docs=Object.values(S.docs).filter(d=>d.jobId===jid).sort(byNumDesc),inv=docs.filter(d=>d.kind!=='estimate'&&!d.void);
+  const billed=inv.reduce((s,d)=>s+calc(d).total,0),collected=inv.reduce((s,d)=>s+calc(d).paid,0);
+  const wps=Object.values(S.wpays||{}).filter(w=>w.jobId===jid).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const exps=Object.values(S.expenses).filter(x=>x.jobId===jid).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const spent=exps.reduce((s,x)=>s+(+x.amount||0),0),crewOwed=wps.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0);
+  return{docs,billed:r2(billed),collected:r2(collected),wps,exps:exps.filter(x=>!x.wpId),spent:r2(spent),crewOwed:r2(crewOwed),profit:r2(billed-spent-crewOwed)}}
+function jobFile(jid){return{live:true,render(){
+  const j=S.jobs[jid];if(!j)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
+  const f=jobFileData(jid),cl=S.clients[j.clientId]||{};
+  const wrow=w=>{const c=wpCalc(w),st=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">👷 ${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}</div><div style="margin-top:4px">${wpBadge(st)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`};
+  const xrow=x=>`<button class="row" data-act="editExpense" data-id="${x.id}"><div class="main"><div class="t1">${esc(x.vendor||catLabel(x.category))}</div><div class="t2">${fdate(x.date)} · ${esc(catLabel(x.category))}</div></div><div class="amt num"><div class="a1">${money(x.amount)}</div></div></button>`;
+  return sheetHead('📁 '+j.name)+`<div class="wrap sheet-b">
+  <p class="small" style="margin:12px 0 0">${esc(cl.name||'')}${j.address?` · <a class="linkbtn" style="padding:0;display:inline" href="${mapsURL(j.address)}" target="_blank" rel="noopener">${esc(j.address)}</a>`:''}</p>
+  <div class="cards" style="margin-top:12px"><div class="card"><span class="lbl">${rt('Facturado','Billed')}</span><span class="val num">${money(f.billed)}</span><span class="small num">${rt('Cobrado ','Collected ')+money(f.collected)}</span></div>
+   <div class="card"><span class="lbl">${rt('Ganancia','Profit')}</span><span class="val num ${f.profit>=0?'green':'red'}">${money(f.profit)}</span><span class="small num">${rt('Gastos ','Costs ')+money(f.spent+f.crewOwed)}</span></div></div>
+  <div class="gl" style="margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center"><span>👷 ${rt('Quién hizo el trabajo','Who did the work')}</span>${f.crewOwed>0.005?`<span class="red num" style="text-transform:none;letter-spacing:0">${rt('Por pagar ','To pay ')+money(f.crewOwed)}</span>`:''}</div>
+  ${f.wps.length?`<div class="list">${f.wps.map(wrow).join('')}</div>`:`<p class="small" style="margin:0 0 6px">${rt('Agrega al trabajador o subcontratista que hizo este trabajo y págale desde aquí.','Add the worker or sub who did this job and pay them from here.')}</p>`}
+  <button class="btn" style="margin-top:8px" data-act="jobAddWorker" data-id="${jid}">+ ${rt('Agregar trabajador y pago','Add worker and payment')}</button>
+  <div class="gl" style="margin:18px 0 8px">🧾 ${rt('Facturas y presupuestos','Invoices and estimates')}</div>
+  ${f.docs.length?`<div class="list">${f.docs.map(d=>docRow(d)).join('')}</div>`:''}
+  <button class="btn" style="margin-top:8px" data-act="jobNewInvoice" data-id="${jid}">+ ${t('newInvoice')}</button>
+  <div class="gl" style="margin:18px 0 8px">💸 ${rt('Otros gastos (material, basura, gasolina…)','Other costs (material, dump, fuel…)')}</div>
+  ${f.exps.length?`<div class="list">${f.exps.map(xrow).join('')}</div>`:''}
+  <button class="btn" style="margin-top:8px" data-act="jobAddExpense" data-id="${jid}">+ ${t('newExpense')}</button>
+  </div>`}}}
 function jobsSheet(){return{live:true,render(){
   const m={};invoicesAll().forEach(d=>{const k=d.clientId+'|'+(d.jobId||'_');const c=calc(d);const j=jobOf(d);m[k]=m[k]||{client:clientName(d.clientId),job:j?j.name:t('noJob'),addr:j?j.address:'',b:0,p:0,n:0};m[k].b+=c.total;m[k].p+=c.paid;m[k].n++;m[k].jobId=d.jobId});
   Object.values(m).forEach(r=>{r.e=Object.values(S.expenses).filter(x=>r.jobId&&x.jobId===r.jobId).reduce((s,x)=>s+(+x.amount||0),0)});
-  const rows=Object.values(m).sort((a,b)=>(b.b-b.p)-(a.b-a.p));
-  return sheetHead(t('jobs'))+`<div class="wrap sheet-b">${rows.length?rows.map(r=>{const pct=r.b?Math.min(100,r.p/r.b*100):0;return `<div class="item"><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-weight:600">${esc(r.job)}</div><div class="small">${esc(r.client)}${r.addr?' · '+esc(r.addr):''}</div></div><div class="num" style="text-align:right;flex:none"><div class="${r.b-r.p>0.005?'red':'green'}" style="font-weight:600">${money(r.b-r.p)}</div><div class="small">${t('owes')}</div></div></div><div class="bar"><i style="width:${pct}%"></i></div><div class="small num" style="margin-top:4px">${money(r.p)} / ${money(r.b)}</div>${r.e?`<div class="small num" style="margin-top:4px">${t('spent')}: ${money(r.e)} · ${t('profit')}: <b class="${r.b-r.e>=0?'green':'red'}">${money(r.b-r.e)}</b></div>`:''}</div>`}).join(''):`<div class="empty">${t('noData')}</div>`}</div>`;
+  Object.values(S.jobs).forEach(j=>{const k=j.clientId+'|'+j.id;if(!m[k])m[k]={client:clientName(j.clientId),job:j.name,addr:j.address||'',b:0,p:0,n:0,jobId:j.id,e:Object.values(S.expenses).filter(x=>x.jobId===j.id).reduce((s,x)=>s+(+x.amount||0),0)}});
+  const rows=Object.values(m).sort((a,b)=>(b.b-b.p)-(a.b-a.p)||String(a.job).localeCompare(String(b.job)));
+  return sheetHead(t('jobs'),{right:`<button class="textbtn" data-act="jobNew" aria-label="${rt('Nuevo trabajo','New job')}">+</button>`})+`<div class="wrap sheet-b">${rows.length?rows.map(r=>{const pct=r.b?Math.min(100,r.p/r.b*100):0;const tag=r.jobId&&S.jobs[r.jobId]?'button':'div';return `<${tag} class="item"${tag==='button'?` data-act="jobFile" data-id="${r.jobId}" style="display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer"`:''}><div style="display:flex;justify-content:space-between;gap:10px"><div style="min-width:0"><div style="font-weight:600">${tag==='button'?'📁 ':''}${esc(r.job)}</div><div class="small">${esc(r.client)}${r.addr?' · '+esc(r.addr):''}</div></div><div class="num" style="text-align:right;flex:none"><div class="${r.b-r.p>0.005?'red':'green'}" style="font-weight:600">${money(r.b-r.p)}</div><div class="small">${t('owes')}</div></div></div><div class="bar"><i style="width:${pct}%"></i></div><div class="small num" style="margin-top:4px">${money(r.p)} / ${money(r.b)}</div>${r.e?`<div class="small num" style="margin-top:4px">${t('spent')}: ${money(r.e)} · ${t('profit')}: <b class="${r.b-r.e>=0?'green':'red'}">${money(r.b-r.e)}</b></div>`:''}</${tag}>`}).join(''):`<div class="empty">${t('noData')}</div>`}</div>`;
 }}}
 const EXP_CATS=[['materials','Materials','Materiales'],['crew','Crew / labor','Cuadrilla / mano de obra'],['dump','Dump / disposal','Basura / dumpster'],['fuel','Fuel','Gasolina'],['tools','Tools / equipment','Herramienta / equipo'],['permits','Permits','Permisos'],['other','Other','Otro']];
 const catLabel=k=>{const c=EXP_CATS.find(x=>x[0]===k)||EXP_CATS[6];return lang==='es'?c[2]:c[1]};
@@ -2460,6 +2573,39 @@ const A={
   askDel:e=>{$('#delZone').innerHTML=`<div class="confirm"><p style="margin:0 0 10px">${t('confirmDel')}</p><div class="btns" style="margin:0"><button class="btn" data-act="back0">${t('cancel')}</button><button class="btn bad" data-act="delDoc" data-id="${e.dataset.id}">${t('yesDel')}</button></div></div>`},
   delDoc:e=>{const d=S.docs[e.dataset.id];delete S.docs[e.dataset.id];(d.photos||[]).forEach(p=>{if(!Object.values(S.docs).some(x=>(x.photos||[]).some(q=>q.id===p.id)))idb.del(p.id).catch(()=>{})});closeSheet();commit()},
   jobs:()=>showSheet(jobsSheet()),
+  jobNew:e=>{const pre=e&&e.dataset&&e.dataset.id||'';const cls=Object.values(S.clients).sort((a,b)=>a.name.localeCompare(b.name));
+    popCard(`<div style="padding:16px 18px"><b style="font-size:17px">📁 ${rt('Nuevo trabajo','New job')}</b>
+     <div class="field" style="margin-top:12px"><label for="nj-n">${t('jobName')}</label><input class="in" id="nj-n" maxlength="80" placeholder="${esc(t('jobPh'))}"></div>
+     <div class="field"><label for="nj-c">${t('billTo')}</label><select class="in" id="nj-c"><option value="">${t('chooseClient')}</option>${cls.map(c=>`<option value="${c.id}" ${c.id===pre?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+     <div class="field"><label for="nj-a">${t('jobSite')}</label><input class="in" id="nj-a" maxlength="160"></div>
+     <button class="btn primary" data-act="jobNewSave">${t('save')}</button></div>`);setTimeout(()=>{const x=document.getElementById('nj-n');if(x)x.focus()},60)},
+  jobNewSave:()=>{const n=($('#nj-n').value||'').trim(),c=$('#nj-c').value;if(!n||!c){toast(!n?t('jobName'):t('chooseClient'));setTimeout(()=>A.jobNew(),40);return}
+    const j={id:uid(),name:n.slice(0,80),clientId:c,address:($('#nj-a').value||'').trim().slice(0,160),updatedAt:Date.now()};S.jobs[j.id]=j;commit();setTimeout(()=>showSheet(jobFile(j.id)),20)},
+  clientRemind:e=>clientRemind(e.dataset.id),
+  liveToggle:()=>{S.profile.showOnline=S.profile.showOnline===false;commit();presState='';presBeat(true);toast(S.profile.showOnline?rt('Tus clientes verán cuando estás en línea','Customers will see when you are online'):rt('Ya no se muestra cuando estás en línea','Your online status is hidden'))},
+  remindCopy:async()=>{try{await navigator.clipboard.writeText(REMIND_TXT);toast(rt('Copiado','Copied'))}catch(x){}},
+  wkFile:e=>{if(S.workers[e.dataset.id]){wkTab='pays';showSheet(workerFile(e.dataset.id))}},
+  wkTab:e=>{wkTab=e.dataset.v==='jobs'?'jobs':'pays';redrawSheet()},
+  wkCopyPay:async e=>{const k=S.workers[e.dataset.id];if(!k||!k.payout)return;try{await navigator.clipboard.writeText(k.payout.v);toast(rt('Copiado','Copied'))}catch(x){}},
+  wkW9:e=>{const k=S.workers[e.dataset.id];if(!k)return;k.w9=true;k.updatedAt=Date.now();commit();redrawSheet()},
+  wkNewPay:e=>{const k=S.workers[e.dataset.id];if(!k)return;showSheet(wpEditor({id:uid(),date:todayISO(),workerId:k.id,wname:k.name,wphone:k.phone||'',jobId:'',addr:'',items:[{desc:'',qty:1,unit:'',rate:''}],extras:[],note:'',_new:true}))},
+  wkEdit:e=>{const k=S.workers[e.dataset.id];if(!k)return;popCard(`<div style="padding:16px 18px"><b style="font-size:17px">👷 ${t('edit')}</b>
+    <div class="field" style="margin-top:12px"><label for="wk-n">${rt('Nombre','Name')}</label><input class="in" id="wk-n" maxlength="80" value="${esc(k.name)}"></div>
+    <div class="field"><label for="wk-p">${rt('Teléfono','Phone')}</label><input class="in" id="wk-p" type="tel" maxlength="30" value="${esc(k.phone||'')}"></div>
+    <div class="field"><label for="wk-e">Email</label><input class="in" id="wk-e" type="email" maxlength="120" value="${esc(k.email||'')}"></div>
+    <label class="check" style="margin:6px 0 12px"><input type="checkbox" id="wk-w9" ${k.w9?'checked':''}> ${rt('W-9 recibido','W-9 on file')}</label>
+    <button class="btn primary" data-act="wkSave" data-id="${k.id}">${t('save')}</button></div>`)},
+  wkSave:e=>{const k=S.workers[e.dataset.id];if(!k)return;const n=($('#wk-n').value||'').trim();if(n)k.name=n.slice(0,80);k.phone=($('#wk-p').value||'').trim().slice(0,30);k.email=($('#wk-e').value||'').trim().slice(0,120);k.w9=$('#wk-w9').checked;k.updatedAt=Date.now();commit();redrawSheet()},
+  wkPayAll:e=>wkPayAllPop(e.dataset.id),
+  wkPayAllSave:e=>{const id=e.dataset.id,k=S.workers[id];if(!k)return;const d=$('#wpa-d').value||todayISO(),mk=$('#wpa-m').value,ref=($('#wpa-r').value||'').trim().slice(0,60);
+    const open=wpList().filter(w=>w.workerId===id&&!w.paid);open.forEach(w=>{const a=wpCalc(w).total;w.paid={amt:a,date:d,m:wpmName(mk),mk,ref,at:Date.now(),batch:open.length};
+      const eid=w.expenseId&&S.expenses[w.expenseId]?w.expenseId:uid();w.expenseId=eid;S.expenses[eid]={...(S.expenses[eid]||{}),id:eid,date:d,vendor:wpName(w),category:'crew',amount:a,jobId:w.jobId||'',note:'WP-'+w.num+' · '+w.paid.m+(ref?' · '+ref:''),wpId:w.id,updatedAt:Date.now()};wpTouch(w)});
+    commit();open.forEach(w=>{if(w.tok)wpSync(w)});redrawSheet();toast(rt('Pagos guardados','Payments saved'));
+    const withLink=open.filter(w=>w.tok);if(withLink.length)setTimeout(()=>wkSignLinks(id,withLink.map(w=>w.id)),400)},
+  jobFile:e=>{if(S.jobs[e.dataset.id])showSheet(jobFile(e.dataset.id))},
+  jobAddWorker:e=>{const j=S.jobs[e.dataset.id];if(!j)return;showSheet(wpEditor({id:uid(),date:todayISO(),workerId:'',wname:'',wphone:'',jobId:j.id,addr:j.address||'',items:[{desc:'',qty:1,unit:'',rate:''}],extras:[],note:'',_new:true}))},
+  jobAddExpense:e=>{const j=S.jobs[e.dataset.id];if(!j)return;showSheet(expenseEditor({id:uid(),date:todayISO(),vendor:'',category:'materials',amount:'',jobId:j.id,note:'',_new:true}))},
+  jobNewInvoice:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const d=newDoc('invoice');d.clientId=j.clientId||'';d.jobId=j.id;openEditor(d)},
   expensesOpen:()=>showSheet(expensesSheet()),
   newExpense:()=>showSheet(expenseEditor()),
   editExpense:e=>showSheet(expenseEditor(S.expenses[e.dataset.id])),
@@ -2651,7 +2797,9 @@ function wpPayTarget(w){const wk=S.workers[w.workerId]||{};return (w.reply&&w.re
 function wpSheet(){return{live:true,render(){
   const list=wpList(),yr=todayISO().slice(0,4);
   const owe=list.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0),paidYr=list.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0);
+  const people=Object.values(S.workers||{}).map(k=>{const ws=list.filter(w=>w.workerId===k.id);return {k,n:ws.length,owe:r2(ws.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0)),yr:r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0))}}).filter(x=>x.n).sort((a,b)=>b.owe-a.owe||a.k.name.localeCompare(b.k.name));
   return sheetHead(rt('👷 Pagos a trabajadores','👷 Worker payments'),{right:`<button class="textbtn" data-act="newWpay">+</button>`})+`<div class="wrap sheet-b">
+  ${people.length?`<div class="gl" style="margin:14px 0 8px">${rt('Trabajadores','Workers')}</div><div class="qps">${people.map(x=>`<button class="qp" data-act="wkFile" data-id="${x.k.id}"><b>👷 ${esc(x.k.name)}</b><span class="num ${x.owe>0.005?'red':''}">${x.owe>0.005?rt('Debes ','Owe ')+money(x.owe):'✓ '+money(x.yr)}</span></button>`).join('')}</div>`:''}
   <div class="cards" style="margin-top:14px"><div class="card"><span class="lbl">${rt('Por pagar','To pay')}</span><span class="val num ${owe>0?'red':''}">${money(owe)}</span></div><div class="card"><span class="lbl">${rt('Pagado en ','Paid in ')+yr}</span><span class="val num">${money(paidYr)}</span></div></div>
   ${list.length?`<div class="list" style="margin-top:14px">${list.map(w=>{const c=wpCalc(w),j=wpJob(w),s=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}${j?' · '+esc(j.name):w.addr?' · '+esc(w.addr):''}</div><div style="margin-top:4px">${wpBadge(s)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`}).join('')}</div>
   <button class="btn" style="margin-top:14px" data-act="wpYear">📊 ${rt('Total por trabajador (para el 1099)','Totals per worker (for the 1099)')}</button>`
@@ -2694,7 +2842,7 @@ function wpDetail(id){return{live:true,render(){
   const exHtml=(w.extras||[]).map((x,k)=>`<div class="kv"><span>${esc(x.desc)} <span class="small">${x.st==='ok'?'✓ '+rt('aprobado','approved'):x.st==='no'?'✕ '+rt('no aprobado','declined'):'⏳ '+rt('extra nuevo','new extra')}</span>${x.st==='new'&&!w.paid?`<br><span style="display:inline-flex;gap:8px;margin-top:6px"><button class="btn" style="min-height:38px;padding:0 14px" data-act="wpEx" data-id="${id}" data-i="${k}" data-v="ok">✓ ${rt('Aprobar','Approve')}</button><button class="btn" style="min-height:38px;padding:0 14px" data-act="wpEx" data-id="${id}" data-i="${k}" data-v="no">✕ ${rt('No','Decline')}</button></span>`:''}</span><span class="num" style="${x.st==='no'?'text-decoration:line-through;opacity:.6':''}">${money(x.amt)}</span></div>`).join('');
   const r=w.reply,rc=w.rcpt;
   return sheetHead('WP-'+w.num,{right:w.paid?'':`<button class="textbtn" data-act="wpEdit" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
-  <div class="hero"><div class="no num">${money(w.paid?w.paid.amt:c.total)}</div><div class="due">${esc(wpName(w))} ${wpBadge(s)}</div></div>
+  <div class="hero"><div class="no num">${money(w.paid?w.paid.amt:c.total)}</div><div class="due">${S.workers[w.workerId]?`<button class="linkbtn" style="padding:0;display:inline" data-act="wkFile" data-id="${w.workerId}">👷 ${esc(wpName(w))} ›</button>`:esc(wpName(w))} ${wpBadge(s)}</div></div>
   ${steps}
   ${prim?`<button class="btn primary" style="margin:12px 0 10px" data-act="${prim[0]}" data-id="${id}">${prim[1]}</button>`:''}
   <div class="dacts">${w.paid?'':`<button class="btn" data-act="wpSend" data-id="${id}">🔗 ${w.tok?rt('Link otra vez','Link again'):rt('Mandar link','Send link')}</button>`}${w.paid?'':`<button class="btn" data-act="wpPaidAsk" data-id="${id}">✓ ${rt('Ya le pagué','I paid')}</button>`}<button class="btn" data-act="wpMore" data-id="${id}">⋯ ${t('more')}</button></div>
@@ -2717,7 +2865,7 @@ async function wpOffer(w){if(!w.tok||!menuCloudOK())return;const c=wpCalc(w),p=S
     ex:(w.extras||[]).slice(0,20).map(x=>[String(x.desc).slice(0,140),r2(+x.amt||0),x.st]),tot:c.total,nt:(w.note||'').slice(0,600),st:w.paid?'paid':'open',rp:w.reply?1:0,cf:w.rcpt?1:0,h:w.h};
   if(w.paid)o.pd={a:r2(+w.paid.amt||0),m:String(w.paid.m||'').slice(0,40),d:w.paid.date||'',ref:String(w.paid.ref||'').slice(0,60)};
   if(w.rcpt&&w.rcpt.seal)o.sl=w.rcpt.seal;
-  if(pushCh())o.pn=pushCh();
+  if(pushCh())o.pn=pushCh();if(S.profile.showOnline!==false)o.ps=presTok();
   await menuRpc('sign_offer',{p_tok:w.tok,p_secret:w.sec,p_doc:await E2E.encText(w.ek,JSON.stringify(o))})}
 function wpSync(w){wpOffer(w).catch(()=>toast(rt('No se pudo actualizar el link. Revisa tu internet.','Could not update the link. Check your internet.')))}
 function wpLink(w){return new URL('trabajador.html',location.href).href.split(/[?#]/)[0]+'#t='+w.tok+'&k='+w.ek}
@@ -2772,9 +2920,9 @@ function wpMarkPaid(id){const w=S.wpays[id];if(!w)return;const a=r2(+$('#wpp-a')
 
 /* answers from the worker's link */
 const wpPulling={};
-async function wpPull(w){if(!w||!w.tok||!menuCloudOK()||wpPulling[w.id])return;if(w.reply&&(!w.paid||w.rcpt))return;wpPulling[w.id]=1;
+async function wpPull(w){if(!w||!w.tok||!menuCloudOK()||wpPulling[w.id])return;const needR1=!w.reply&&!w.paid,needR2=!!w.paid&&!w.rcpt;if(!needR1&&!needR2)return;wpPulling[w.id]=1;
   try{
-    if(!w.reply){const rows=await menuRpc('sign_get',{p_tok:w.r1});const r=rows&&rows[0];if(r){const o=JSON.parse(await E2E.decText(w.ek,r.data));const real=S.wpays[w.id];
+    if(needR1){const rows=await menuRpc('sign_get',{p_tok:w.r1});const r=rows&&rows[0];if(r){const o=JSON.parse(await E2E.decText(w.ek,r.data));const real=S.wpays[w.id];
       if(o&&o.name&&real&&!real.reply){const nm=String(o.name).slice(0,80),pay=o.pay&&WPM[o.pay.m]?{c:String(o.pay.c||'').slice(0,2),m:o.pay.m,v:String(o.pay.v||'').slice(0,120)}:null;
         real.reply={name:nm,pay,note:String(o.note||'').slice(0,500),at:String(o.at||'').slice(0,30)||new Date().toISOString()};
         const ex=Array.isArray(o.ex)?o.ex.slice(0,10):[];real.extras=(real.extras||[]).concat(ex.filter(x=>Array.isArray(x)&&x[0]&&+x[1]>0).map(x=>({id:uid(),desc:String(x[0]).slice(0,140),amt:r2(Math.min(+x[1],1e7)),st:'new',by:'worker'})));
@@ -2782,12 +2930,12 @@ async function wpPull(w){if(!w||!w.tok||!menuCloudOK()||wpPulling[w.id])return;i
         wpTouch(real);commit();wpSync(real);
         const k=ex.length;addAlert('wp:'+real.id+':r1','👷',nm+rt(' revisó el pago WP-',' reviewed payment WP-')+real.num+(k?rt(` · ${k} extra(s) por aprobar`,` · ${k} extra(s) to approve`):rt(' · listo para pagar',' · ready to pay')),'');
         toast('👷 '+nm+rt(' contestó WP-',' answered WP-')+real.num)}}}
-    else if(w.paid&&!w.rcpt){const rows=await menuRpc('sign_get',{p_tok:w.r2});const r=rows&&rows[0];if(r){const o=JSON.parse(await E2E.decText(w.ek,r.data));const real=S.wpays[w.id];
+    if(needR2){const rows=await menuRpc('sign_get',{p_tok:w.r2});const r=rows&&rows[0];if(r){const o=JSON.parse(await E2E.decText(w.ek,r.data));const real=S.wpays[w.id];
       if(o&&o.name&&safeImg(o.img)&&real&&!real.rcpt){real.rcpt={img:o.img,name:String(o.name).slice(0,80),at:String(o.at||''),amt:r2(+o.amt||0),h:o.h};
         if(o.seal&&/^[0-9a-f]{64}$/.test(o.seal.txid||'')&&/^[0-9a-f]{64}$/.test(o.seal.h||''))real.rcpt.seal={h:o.seal.h,txid:o.seal.txid,net:o.seal.net==='main'?'main':'test',at:o.seal.at||Date.now()};
         wpTouch(real);commit();wpSync(real);addAlert('wp:'+real.id+':r2','✍',real.rcpt.name+rt(' firmó que recibió ',' signed they received ')+money(real.rcpt.amt)+' · WP-'+real.num,'');toast('✍ '+real.rcpt.name+rt(' firmó de recibido',' signed the receipt'))}}}
   }catch(e){}finally{delete wpPulling[w.id]}}
-function wpPullAll(){Object.values(S.wpays||{}).filter(w=>w.tok&&(!w.reply||(w.paid&&!w.rcpt))).slice(0,25).forEach(wpPull)}
+function wpPullAll(){Object.values(S.wpays||{}).filter(w=>w.tok&&((!w.reply&&!w.paid)||(w.paid&&!w.rcpt))).slice(0,25).forEach(wpPull)}
 
 /* yearly totals per worker (for the 1099 or your accountant) */
 function wpYearData(yr){const m={};wpList().filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).forEach(w=>{const k=w.workerId||wpName(w);const wk=S.workers[w.workerId]||{};m[k]=m[k]||{name:wpName(w),phone:wk.phone||'',pay:wk.payout?wpmName(wk.payout.m):'',n:0,total:0};m[k].n++;m[k].total=r2(m[k].total+(+w.paid.amt||0))});return Object.values(m).sort((a,b)=>b.total-a.total)}
@@ -2806,10 +2954,10 @@ function wpMorePop(id){const w=S.wpays[id];if(!w)return;
    <button class="mi bad" data-act="wpAskDel" data-id="${id}" data-pop="1">${t('del')}</button><button class="mi" data-act="closeMore">${t('cancel')}</button>`)}
 
 Object.assign(A,{
-  wpOpen:()=>showSheet(wpSheet()),
+  wpOpen:()=>{showSheet(wpSheet());wpPullAll()},
   newWpay:()=>showSheet(wpEditor()),
   wpEdit:e=>{const w=S.wpays[e.dataset.id];if(w&&!w.paid)showSheet(wpEditor(w))},
-  wpView:e=>showSheet(wpDetail(e.dataset.id)),
+  wpView:e=>{showSheet(wpDetail(e.dataset.id));wpPull(S.wpays[e.dataset.id])},
   wpAddLine:()=>{wpGrab();WE.items.push({desc:'',qty:1,unit:'',rate:''});redrawSheet()},
   wpDelLine:e=>{wpGrab();WE.items.splice(+e.dataset.i,1);if(!WE.items.length)WE.items.push({desc:'',qty:1,unit:'',rate:''});redrawSheet()},
   wpSave:()=>{wpGrab();if(!WE.wname){toast(rt('Escribe el nombre del trabajador','Type the worker name'));$('#wp-n').focus();return}

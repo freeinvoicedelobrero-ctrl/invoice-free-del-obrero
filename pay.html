@@ -158,6 +158,7 @@ html,body{background:var(--bg)!important;color:var(--ink)}
 .paybar .prot b{color:#127a4c}
 
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rise{opacity:1;transform:none}}
+.live{font-size:12.5px;font-weight:600;color:#127a4c;margin-top:3px;display:flex;align-items:center;gap:6px}.live:before{content:'';width:8px;height:8px;border-radius:50%;background:#1fbf6a;box-shadow:0 0 0 3px rgba(31,191,106,.18)}.live.off{color:#5f6673;font-weight:500}.live.off:before{background:#b8bec8;box-shadow:none}
 </style>
 </head>
 <body>
@@ -218,6 +219,10 @@ html,body{background:var(--bg)!important;color:var(--ink)}
     else{b.className='trust warn';b.textContent=es?'⚠️ Este link no está verificado. Antes de pagar, confirma la cantidad y los datos con el vendedor por teléfono.':'⚠️ This link is not verified. Before paying, confirm the amount and details with the seller by phone.'}
     var s=el('div','trust-sub',es?'Nunca pagues a una cuenta que no reconoces. Esta página no recibe dinero: tu pago va directo al vendedor.':'Never pay an account you do not recognize. This page never receives money: your payment goes straight to the seller.');b.appendChild(s);return b}
   function main(o){
+  /* 🟢 the seller sees "viewing now" while this page is open (not when the seller opens their own link) */
+  try{if(/^[0-9a-f]{32}$/.test(o.lt||'')&&/^[0-9a-f]{32}$/.test(o.ls||'')&&OBRERO_CONFIG.supabaseUrl&&localStorage.getItem('obrero-l-'+o.lt)!=='me'&&localStorage.getItem('obrero-v-'+o.vt)!=='me'){
+    var beat=function(on){try{fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_offer',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.lt,p_secret:o.ls,p_doc:JSON.stringify({v:1,on:on?1:0,at:Date.now()})})}).catch(function(){})}catch(e){}};
+    beat(1);setInterval(function(){if(!document.hidden)beat(1)},45000);document.addEventListener('visibilitychange',function(){beat(!document.hidden)});window.addEventListener('pagehide',function(){beat(0)})}}catch(e){}
   /* 👀 tell the seller, once, that the invoice was opened (only the time). Not when the seller opens their own link. */
   try{if(/^[0-9a-f]{32}$/.test(o.vt||'')&&OBRERO_CONFIG.supabaseUrl&&!localStorage.getItem('obrero-v-'+o.vt)){var own=false;try{own=(localStorage.getItem('invoice-free-del-obrero-v1')||'').indexOf(o.vt)>=0}catch(e){}
     if(!own){localStorage.setItem('obrero-v-'+o.vt,'1');fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_put',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.vt,p_data:JSON.stringify({v:1,at:new Date().toISOString()})})}).then(function(r){if(r.ok&&/^[0-9a-f]{32}$/.test(o.pn||''))fetch(OBRERO_CONFIG.supabaseUrl+'/functions/v1/push',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({op:'view',ch:o.pn,n:o.n,who:''})}).catch(function(){})}).catch(function(){})}}}catch(e){}
@@ -293,7 +298,16 @@ html,body{background:var(--bg)!important;color:var(--ink)}
   /* ---- page ---- */
   app.textContent='';
   var hero=el('div','hero rise'),who=el('div','who');var av=el('div','av',(seller||'?').replace(/[^A-Za-z0-9ÁÉÍÓÚÑáéíóúñ ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(function(w){return w[0]}).join('').toUpperCase()||'$');
-  var wt=el('div');wt.appendChild(el('h1',null,seller||T.title));wt.appendChild(el('div','sub',T.inv+' #'+String(o.n).slice(0,20)));who.appendChild(av);who.appendChild(wt);hero.appendChild(who);
+  var wt=el('div');wt.appendChild(el('h1',null,seller||T.title));wt.appendChild(el('div','sub',T.inv+' #'+String(o.n).slice(0,20)));
+  /* 🟢 is the seller online now? (like WhatsApp). Only a time travels. */
+  if(/^[0-9a-f]{32}$/.test(o.ps||'')&&window.OBRERO_CONFIG&&OBRERO_CONFIG.supabaseUrl){var pres=el('div','live');pres.hidden=true;wt.appendChild(pres);
+    var presGet=function(){fetch(OBRERO_CONFIG.supabaseUrl+'/rest/v1/rpc/sign_doc',{method:'POST',headers:{'Content-Type':'application/json',apikey:OBRERO_CONFIG.supabaseAnonKey,Authorization:'Bearer '+OBRERO_CONFIG.supabaseAnonKey},body:JSON.stringify({p_tok:o.ps})}).then(function(r){return r.ok?r.json():null}).then(function(rows){
+      var d=null;try{d=rows&&rows[0]?JSON.parse(rows[0].doc):null}catch(e){}if(!d||d.v!==1||d.off||!(+d.at>0)){pres.hidden=true;return}
+      var ago=Math.max(0,Date.now()-(+d.at));pres.hidden=false;
+      if(d.on&&ago<150000){pres.className='live';pres.textContent=es?'En línea ahora':'Online now'}
+      else{var m=Math.round(ago/60000),h=Math.round(ago/36e5),dd=Math.round(ago/864e5);if(dd>14){pres.hidden=true;return}
+        pres.className='live off';pres.textContent=(es?'Activo hace ':'Active ')+(m<60?m+(es?' min':' min ago'):h<24?h+(es?' h':' h ago'):dd+(es?(dd>1?' días':' día'):(dd>1?' days ago':' day ago')))}}).catch(function(){})};
+    presGet();setInterval(function(){if(!document.hidden)presGet()},30000);document.addEventListener('visibilitychange',function(){if(!document.hidden)presGet()})}who.appendChild(av);who.appendChild(wt);hero.appendChild(who);
   var dueEl=el('div','due',money(0));hero.appendChild(dueEl);
   (function(){var t0=null,d=700,rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;if(rm||!(bal>0)){dueEl.textContent=money(bal);return}
     function f(ts){if(!t0)t0=ts;var k=Math.min(1,(ts-t0)/d),e=1-Math.pow(1-k,3);dueEl.textContent=money(bal*e);if(k<1)requestAnimationFrame(f);else dueEl.textContent=money(bal)}requestAnimationFrame(f)})();
