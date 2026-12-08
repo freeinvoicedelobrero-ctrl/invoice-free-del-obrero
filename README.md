@@ -42,6 +42,7 @@ toca **Abrir borrador**, lo revisa y le da **Guardar**. Nada pasa por un servido
 ```
 https://freeinvoicedelobrero-ctrl.github.io/invoice-free-del-obrero/?go=newInvoice
   &client=Lalo                 customer name (matches an existing client, or creates it)
+  &contact=John               contact person, optional (messages greet them)
   &phone=6125551234            optional
   &email=lalo@example.com      optional
   &addr=934 Farm Rd            optional
@@ -52,6 +53,26 @@ https://freeinvoicedelobrero-ctrl.github.io/invoice-free-del-obrero/?go=newInvoi
 
 Use `go=newEstimate` for an estimate. URL-encode each value (spaces as `%20`).
 The short form `&item=Roof repair|1|job|450` (description|qty|unit|price) also works, but some chat apps cut the `|` symbol, so the long form is safer.
+
+### Expenses and crew pay / Gastos y pagos de mano de obra
+
+```
+?go=newExpense
+  &vendor=Menards              store or vendor
+  &amount=245.50
+  &cat=materials               materials | dump | fuel | tools | permits | crew | other
+  &job=Smith%20roof            job name (matched to an existing job)
+  &date=2026-12-07             optional
+  &note=OSB%20and%20nails      optional
+
+?go=payWorker
+  &name=Hugo                   subcontractor or worker (matched, or created on Save)
+  &type=worker                 sub (company or crew) | worker (one person)
+  &phone=6125551234            optional
+  &job=Smith%20roof
+  &item=Tear-off&qty=2&unit=day&price=200   one line (repeat all 4 for each line)
+  &note=...                    optional
+```
 
 **Prompt for your AI assistant / Instrucción para tu asistente de IA:**
 > When I describe a job, make me a link to start the invoice in Invoice Free del Obrero, using the link format in
