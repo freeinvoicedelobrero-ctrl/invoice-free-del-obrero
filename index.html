@@ -548,7 +548,7 @@ function docRow(d,opts={}){
   const c=calc(d),s=status(d),j=jobOf(d);
   const pre=d.kind==='estimate'?'EST ':'#';
   const amt=d.kind==='estimate'||s==='paid'?c.total:c.balance;
-  const line2=[fdate(d.date),dueText(d)].filter(Boolean).join('. ');
+  const line2=[fdate(d.date),dueText(d)].filter(Boolean).join('. ')+(d.viewedAt&&s!=='paid'&&d.kind!=='estimate'?' · 👀 '+rt('Abierta','Opened'):'');
   const jobLine=opts.showJob&&j?`<div class="t2">${esc(j.name)}${j.address?' · '+esc(j.address.split(',')[0]):''}</div>`:'';
   const flown=s!=='unsent'&&s!=='draft';
   const plane=`<span class="plane ${flown?'on':''}" aria-hidden="true"><svg viewBox="0 0 48 32"><path class="trail" d="M2 28 C14 26 22 20 30 12"/><path class="pl" d="M27 9 L46 2 L37 21 L33 14 Z M33 14 L46 2"/></svg></span>`;
@@ -785,14 +785,14 @@ function docSteps(d){
   let st;
   if(isEst)st=[[rt('Creado','Created'),d.date],[rt('Enviado','Sent'),d.sent&&(d.sentAt||true)],[rt('Firmado','Signed'),d.sig&&d.sig.at],[rt('Aceptado','Accepted'),(d.accepted||d.convertedTo)&&(d.acceptedAt||true)],[rt('Factura','Invoiced'),d.convertedTo&&(S.docs[d.convertedTo]?S.docs[d.convertedTo].date:true)]];
   else{const full=c.total>0&&c.balance<=0.005;st=[[rt('Creada','Created'),d.date],[rt('Enviada','Sent'),d.sent&&(d.sentAt||true)]];
-    if(menuCloudOK())st.push([rt('Sellada','Sealed'),sealOk(d)&&d.seal.at]);
+    st.push([rt('Abierta','Opened'),d.viewedAt||(full&&d.sent&&true)]);if(menuCloudOK())st.push([rt('Sellada','Sealed'),sealOk(d)&&d.seal.at]);
     st.push([rt('Abono','Deposit'),pays.length&&pays[0].date],[rt('Pagada','Paid'),full&&(pays.length?pays[pays.length-1].date:true)])}
   const done=st.map(x=>!!x[1]);let last=-1;done.forEach((v,i)=>{if(v)last=i});
   const now=last+1<st.length?last+1:-1;
   const s=status(d);
   const head=isEst?(d.convertedTo?[rt('Convertido en factura','Converted to invoice'),'']:d.accepted?[rt('Aceptado por el cliente','Accepted by the customer'),rt('Listo para hacer la factura','Ready to invoice')]:d.sig?[rt('Firmado por el cliente','Signed by the customer'),'']:d.sent?[rt('Esperando respuesta','Waiting for the customer'),'']:[rt('Borrador','Draft'),rt('Toca Enviar cuando esté listo','Tap Send when ready')])
-   :s==='paid'?[rt('Pago completado','Payment completed'),money(c.total)]:s==='overdue'?[rt('Pago vencido','Payment overdue'),rt('Saldo','Balance')+' '+money(c.balance)]:s==='partial'?[rt('Pago parcial recibido','Partial payment received'),rt('Falta','Remaining')+' '+money(c.balance)]:s==='unsent'?[rt('Sin enviar','Not sent yet'),rt('Toca Enviar para mandarla','Tap Send to deliver it')]:[rt('Esperando pago','Waiting for payment'),money(c.balance)];
-  const sealIx=!isEst&&menuCloudOK()?2:-1;
+   :s==='paid'?[rt('Pago completado','Payment completed'),money(c.total)]:s==='overdue'?[rt('Pago vencido','Payment overdue'),rt('Saldo','Balance')+' '+money(c.balance)+(d.viewedAt?' · '+openedText(d):'')]:s==='partial'?[rt('Pago parcial recibido','Partial payment received'),rt('Falta','Remaining')+' '+money(c.balance)]:s==='unsent'?[rt('Sin enviar','Not sent yet'),rt('Toca Enviar para mandarla','Tap Send to deliver it')]:[d.viewedAt?rt('Abierta · esperando pago','Opened · waiting for payment'):rt('Esperando pago','Waiting for payment'),money(c.balance)+(d.viewedAt?' · '+openedText(d):'')];
+  const sealIx=!isEst&&menuCloudOK()?3:-1;
   return `<div class="steps" role="list" aria-label="${rt('Estado','Status')}"><div class="sr">${st.map(([l,v],i)=>{const inner=`<div class="dot">${done[i]?ok:`<span style="font-size:13px;font-weight:700">${i+1}</span>`}</div><div class="sl">${esc(l)}</div><div class="sd">${done[i]&&v!==true?stepDate(v):(i===sealIx?rt('toca','tap'):'&nbsp;')}</div>`;
     return i===sealIx?`<button class="st stb${done[i]?' on':''}${i===now?' now':''}" role="listitem" data-act="sealStep" data-id="${d.id}" aria-label="${esc(l)}${done[i]?' ✓':''} · ${done[i]?rt('Verificar sello','Verify seal'):rt('Sellar en Bitcoin SV','Seal on Bitcoin SV')}">${inner}</button>`:`<div class="st${done[i]?' on':''}${i===now?' now':''}" role="listitem" aria-label="${esc(l)}${done[i]?' ✓':''}">${inner}</div>`}).join('')}</div><div class="sh">${esc(head[0])}${head[1]?`<small>${esc(head[1])}</small>`:''}</div></div>`;
 }
@@ -930,7 +930,7 @@ function alertsPop(){const a=alertsList();const when=t0=>{const m=Math.round((Da
 let ordersSeen=null;
 async function checkOrderAlerts(){if(!menuCloudOK()||!S.profile.menuId)return;try{await loadOrders()}catch(e){return}(ordersState.list||[]).filter(o=>o.status==='new').forEach(o=>{let d={};try{d=typeof o.data==='string'?JSON.parse(o.data):(o.data||{})}catch(e){}
   addAlert('order:'+o.id,'🛒',rt('Pedido nuevo #','New order #')+(o.num||o.id)+(d.name?' · '+String(d.name).slice(0,40):''),'')})}
-function checkAlerts(){try{checkDueAlerts()}catch(e){}try{pullAllSigs()}catch(e){}try{wpPullAll()}catch(e){}checkOrderAlerts()}
+function checkAlerts(){try{checkDueAlerts()}catch(e){}try{pullAllSigs()}catch(e){}try{wpPullAll()}catch(e){}try{pullViews()}catch(e){}checkOrderAlerts()}
 /* ---------- signatures sealed on BSV: in person or by link (firma.html) ---------- */
 function sigSealLink(sl){return new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#n='+sl.net+'&t='+sl.txid+'&h='+sl.h+'&k=sig'}
 async function sealSig(d,quiet){const sg=d&&d.sig;if(!sg||(sg.seal&&sg.seal.txid)||!menuCloudOK())return null;
@@ -1858,6 +1858,20 @@ async function receiptPDF(d,pid){
 }
 
 /* ---------- one pay link per invoice: a single QR opens pay.html with every payment method. Crypto amounts are calculated when the customer pays. ---------- */
+/* 👀 "Opened": the pay page tells the app once, the first time the customer opens the invoice. Only the time travels. */
+function viewTokOf(d){if(!/^[0-9a-f]{32}$/.test(d.viewTok||'')){d.viewTok=newTok();const real=S.docs[d.id];if(real&&real!==d){real.viewTok=d.viewTok}if(real)persist()}if(!viewMine.has(d.viewTok)){viewMine.add(d.viewTok);try{localStorage.setItem('obrero-v-'+d.viewTok,'me')}catch(e){}}return d.viewTok}
+const viewMine=new Set();
+const viewPulling={};
+async function pullViews(){if(!menuCloudOK())return;
+  const list=Object.values(S.docs).filter(d=>d.kind!=='estimate'&&d.sent&&d.viewTok&&!d.viewedAt&&status(d)!=='paid').sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,40);
+  for(const d of list){if(viewPulling[d.id])continue;viewPulling[d.id]=1;
+    try{const rows=await menuRpc('sign_get',{p_tok:d.viewTok});const r=rows&&rows[0];if(!r)continue;
+      let at='';try{const o=JSON.parse(r.data);if(o&&o.v===1)at=String(o.at||'')}catch(e){}
+      const tm=Date.parse(at);const real=S.docs[d.id];if(!real||real.viewedAt)continue;
+      real.viewedAt=isNaN(tm)||tm>Date.now()+864e5?new Date().toISOString():new Date(tm).toISOString();real.updatedAt=Date.now();commit();
+      addAlert('view:'+d.id,'👀',clientName(real.clientId)+rt(' abrió la factura #',' opened invoice #')+real.number,'');
+    }catch(e){}finally{delete viewPulling[d.id]}}}
+function openedText(d){if(!d.viewedAt)return '';const t=new Date(d.viewedAt);return rt('Abierta ','Opened ')+t.toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}
 function payData(d){
   const c=calc(d);const rank=m=>m.type==='stripe'?0:PRESETS[m.type]?.fiat?1:2;
   const ms=enabledMethods().filter(m=>PRESETS[m.type]?.ach||(payAddress(m,d)||'').trim()).sort((a,b)=>rank(a)-rank(b)||(a.order||0)-(b.order||0)).map(m=>{
@@ -1869,7 +1883,7 @@ function payData(d){
    if(it.length){o.it=it;o.tt=r2(c.total).toFixed(2);if(c.paid>0.005)o.pd=r2(c.paid).toFixed(2);if(c.disc)o.dc=r2(c.disc).toFixed(2);if(c.tax)o.tx=r2(c.tax).toFixed(2);o.dd=c.due;if(d.items.length>it.length)o.im=d.items.length-it.length}}if(photosShared(d)){o.ph=d.photoTok;if(d.photoEK)o.phk=d.photoEK}if(pushCh())o.pn=pushCh();
   const ph=(S.profile.phone||'').replace(/[^\d+]/g,'');if(ph)o.p=ph;
   /* the customer's own contact, to prefill where the receipt goes */
-  const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
+  const cl=S.clients[d.clientId]||{};const ce=(cl.emails||[]).map(x=>(x||'').trim()).find(x=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));if(ce)o.ce=ce;o.vt=viewTokOf(d);const cp=(cl.mobile||'').trim();if(cp.replace(/\D/g,'').length>=7)o.cp=cp;const em=(S.profile.email||'').trim();if(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em))o.e=em;
   return o;
 }
 function payLink(d){if(!d||d.kind==='estimate')return '';const o=payData(d);if(!o.m.length||+o.b<=0)return '';const base=new URL('pay.html',location.href).href.split(/[?#]/)[0];
