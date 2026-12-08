@@ -174,7 +174,7 @@ textarea.in{min-height:84px;resize:vertical}
 .bellbtn{position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center}.bellbtn svg{width:24px;height:24px}.bellbtn .bdg{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--bad,#e5484d);color:#fff;font-size:11px;font-weight:800;line-height:18px;text-align:center}
 #langBtn{display:flex;gap:2px;padding:3px;border:1px solid var(--line,#333);border-radius:999px;font-size:13px;font-weight:700}#langBtn .lp{padding:4px 9px;border-radius:999px;color:var(--muted,#888)}#langBtn .lp.on{background:#fff;color:#000}
 .edtabs{margin-top:12px}
-.btn svg{width:20px;height:20px;flex:none}.btns .btn{display:flex;align-items:center;justify-content:center;gap:8px}.btns .btn svg{width:20px;height:20px;flex:none}
+.btn svg{width:20px;height:20px;flex:none}.cpick{display:flex;align-items:center;gap:10px;text-align:left;cursor:pointer;font:inherit}.cpick svg{width:18px;height:18px;flex:none;opacity:.6}.cpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cpick .ph{opacity:.55}.btns .btn{display:flex;align-items:center;justify-content:center;gap:8px}.btns .btn svg{width:20px;height:20px;flex:none}
 .paper{background:#fff;color:#111;border-radius:6px;overflow:hidden;margin:14px 0;font-size:13px;box-shadow:0 2px 14px rgba(0,0,0,.5)}
 .paper .ph{background:#222;color:#fff;padding:16px;display:flex;justify-content:space-between;gap:10px}
 .paper .pco{font-weight:700;font-size:17px}.paper .ph .psm{color:#ddd}
@@ -362,6 +362,7 @@ function daysBetween(a,b){return Math.round((new Date(b+'T12:00:00')-new Date(a+
 function fdate(iso){if(!iso)return '';return new Date(iso+'T12:00:00').toLocaleDateString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',year:'numeric'})}
 const mapsURL=a=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(a);
 const ICON={
+search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
 home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
 clients:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.6.2 4.4 2 5 5"/>',
 invoices:'<path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/>',
@@ -809,11 +810,33 @@ function sigLine(d){const sg=d.sig;if(!sg)return d.signTok&&menuCloudOK()?`<div 
   return `<div class="group"><div class="gl">${t('signatures')}</div><div style="display:flex;gap:12px;align-items:center"><img src="${safeImg(sg.img)}" alt="" style="height:44px;max-width:45%;background:#fff;border-radius:8px;padding:2px"><div class="small">✓ ${esc(sg.name)}<br>${esc(when)}</div></div>${changed?`<p class="small red">${t('changedAfterSign')}</p>`:''}${sg.seal&&sg.seal.txid?`<a class="btn" style="margin-top:8px" href="${esc(sigSealLink(sg.seal))}" target="_blank" rel="noopener">✓ ${rt('Firma sellada en Bitcoin SV · Verificar','Signature sealed on Bitcoin SV · Verify')}</a>`:menuCloudOK()?`<button class="btn" style="margin-top:8px" data-act="sealSigNow" data-id="${d.id}">${rt('Sellar firma en Bitcoin SV','Seal signature on Bitcoin SV')}</button>`:''}</div>`}
 const MORE_CSS=`#morePop{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;padding:10px}
 #morePop .mc{width:100%;max-width:420px;max-height:80dvh;overflow-y:auto;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:6px 0;box-shadow:0 12px 36px rgba(0,0,0,.5);margin-bottom:env(safe-area-inset-bottom,0px)}
-#morePop .mi{display:block;width:100%;text-align:left;background:none;border:0;padding:14px 18px;font:inherit;color:inherit;text-decoration:none}#morePop .mi+.mi{border-top:1px solid var(--line)}#morePop .mi:active{background:var(--line)}#morePop .mi.bad{color:var(--bad)}`;
+#morePop .mi{display:block;width:100%;text-align:left;background:none;border:0;padding:14px 18px;font:inherit;color:inherit;text-decoration:none}#morePop .mi+.mi{border-top:1px solid var(--line)}#morePop .mi:active{background:var(--line)}#morePop .mi.bad{color:var(--bad)}
+#morePop.cptop{align-items:flex-start;padding-top:max(10px,env(safe-area-inset-top,0px))}#morePop.cptop .mc{max-height:min(75dvh,560px);display:flex;flex-direction:column;padding:0;overflow:hidden}
+.cpbox{display:flex;flex-direction:column;min-height:0;flex:1}.cps{position:relative;padding:10px 12px;border-bottom:1px solid var(--line)}.cps svg{position:absolute;left:24px;top:50%;transform:translateY(-50%);width:18px;height:18px;opacity:.6}.cps .in{padding-left:40px;margin:0}
+#cpl{overflow-y:auto;flex:1;min-height:0}.cph{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;opacity:.6;padding:12px 18px 4px}
+#morePop .cpr b{display:block;font-weight:600}#morePop .cpr small{display:block;opacity:.65;font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#morePop .cpr.on{color:var(--accent)}`;
 function closeMore(){const w=document.getElementById('morePop');if(w)w.remove()}
 function popCard(html){closeMore();if(!document.getElementById('moreCss')){const st=document.createElement('style');st.id='moreCss';st.textContent=MORE_CSS;document.head.appendChild(st)}
   const w=document.createElement('div');w.id='morePop';w.innerHTML=`<div class="mc" role="dialog" aria-modal="true">${html}</div>`;
   w.addEventListener('click',e=>{if(e.target===w){closeMore();return}const b=e.target.closest('[data-act],a');if(b&&!b.dataset.keep)setTimeout(closeMore,0)});document.body.appendChild(w)}
+
+/* client search: type a name instead of scrolling a long list */
+const cpNorm=v=>String(v||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/(.)\1+/g,'$1');
+function cpRows(q){const all=Object.values(S.clients),nq=cpNorm(q).trim(),dq=String(q||'').replace(/\D/g,'');
+  const row=c=>`<button class="mi cpr${c.id===(D&&D.clientId)?' on':''}" data-act="pickClientSet" data-id="${c.id}"><b>${esc(c.name)}</b>${c.address||c.mobile?`<small>${esc([c.mobile?fmtPhone(c.mobile):'',c.address||''].filter(Boolean).join(' · '))}</small>`:''}</button>`;
+  if(!nq){const last={};Object.values(S.docs).forEach(d=>{if(d.clientId&&(!last[d.clientId]||d.date>last[d.clientId]))last[d.clientId]=d.date});
+    const rec=all.filter(c=>last[c.id]).sort((a,b)=>String(last[b.id]).localeCompare(String(last[a.id]))).slice(0,4);
+    const alpha=all.slice().sort((a,b)=>a.name.localeCompare(b.name));
+    return `<button class="mi" data-act="newClientFromEditor" style="color:var(--accent);font-weight:700">+ ${t('addClient')}</button>`+(rec.length>1?`<div class="cph">${rt('Recientes','Recent')}</div>${rec.map(row).join('')}<div class="cph">${rt('Todos','All')} (${all.length})</div>`:'')+alpha.map(row).join('')}
+  const hit=all.filter(c=>{const n=cpNorm(c.name);return n.includes(nq)||cpNorm(c.address).includes(nq)||(c.emails||[]).some(e=>cpNorm(e).includes(nq))||(dq.length>=3&&String(c.mobile||'').replace(/\D/g,'').includes(dq))})
+    .sort((a,b)=>{const x=cpNorm(a.name).startsWith(nq)?0:1,y=cpNorm(b.name).startsWith(nq)?0:1;return x-y||a.name.localeCompare(b.name)});
+  return (hit.length?hit.map(row).join(''):`<p class="small" style="padding:10px 18px;margin:0">${rt('No encontré ningún cliente con ese nombre.','No client with that name.')}</p>`)+`<button class="mi" data-act="pickClientNew" style="color:var(--accent);font-weight:700">+ ${rt('Agregar cliente','Add client')} «${esc(q.trim().slice(0,60))}»</button>`}
+function pickClientPop(){
+  popCard(`<div class="cpbox"><div class="cps">${ic('search')}<input id="cpq" type="search" class="in" placeholder="${rt('Escribe el nombre del cliente','Type the client name')}" autocomplete="off" enterkeyhint="search"></div><div id="cpl">${cpRows('')}</div></div>`);
+  const w=document.getElementById('morePop');w.classList.add('cptop');const q=document.getElementById('cpq'),l=document.getElementById('cpl');
+  q.addEventListener('input',()=>{l.innerHTML=cpRows(q.value);l.scrollTop=0});
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){const f=l.querySelector('[data-act=pickClientSet]');if(f){e.preventDefault();f.click()}}});
+  setTimeout(()=>q.focus(),60)}
 function docMore(id){const d=S.docs[id];if(!d)return;const c=calc(d),isEst=d.kind==='estimate',p=S.profile;const [prim]=docPrimary(d);
   const it=(act,label,extra)=>`<button class="mi" data-act="${act}" data-id="${id}"${extra||''}>${label}</button>`;
   const rows=[prim!=='openSend'&&d.sent?it('openSend',t('tab_send')):'',
@@ -1028,7 +1051,7 @@ function editorSheet(){return{live:false,render(){
   <div class="grid2" style="margin-top:14px"><div class="field"><label for="e-num">${t('number')}</label><input class="in num" id="e-num" data-bind="number" value="${esc(D.number)}" inputmode="numeric"></div>
   <div class="field"><label for="e-date">${t('date')}</label><input class="in" type="date" id="e-date" data-bind="date" value="${esc(D.date)}"></div></div>
   <div class="group"><div class="gl">${t('billTo')}</div>
-  <div class="field"><select class="in" id="e-client" data-bind="clientId"><option value="">${t('chooseClient')}</option>${cls.map(c=>`<option value="${c.id}" ${c.id===D.clientId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+  <div class="field"><button type="button" class="in cpick" id="e-client" data-act="pickClient" aria-haspopup="dialog">${ic('search')}<span${S.clients[D.clientId]?'':' class="ph"'}>${S.clients[D.clientId]?esc(S.clients[D.clientId].name):rt('Buscar cliente por nombre…','Search client by name…')}</span></button></div>
   <button class="linkbtn" data-act="newClientFromEditor">${ic('user')} ${t('addClient')}</button>
   ${D.clientId?`<div class="field" style="margin-top:6px"><label for="e-job">${t('job')}</label><select class="in" id="e-job" data-bind="jobSel"><option value="">${t('noJob')}</option>${jobs.map(j=>`<option value="${j.id}" ${j.id===jobSel?'selected':''}>${esc(j.name)}</option>`).join('')}<option value="__new" ${jobSel==='__new'?'selected':''}>${t('newJob')}</option></select></div>
   ${NJ?`<div class="item"><div class="field"><label for="nj-name">${t('jobName')}</label><input class="in" id="nj-name" data-nj="name" value="${esc(NJ.name)}" placeholder="${t('jobPh')}"></div>
@@ -2355,6 +2378,9 @@ const A={
   pickSaved:()=>{rememberScroll();showSheet(savedSheet(true))},
   useSaved:e=>{const s=S.saved[e.dataset.id];closeSheet();const empty=D.items.length===1&&!D.items[0].desc&&!+D.items[0].rate;if(empty)D.items=[];D.items.push({desc:s.desc,qty:1,unit:s.unit||'',rate:+s.rate||0});redrawSheet()},
   discType:e=>{D.discountType=e.dataset.v;redrawSheet()},
+  pickClient:()=>pickClientPop(),
+  pickClientSet:e=>{if(!D)return;if(D.clientId!==e.dataset.id){D.clientId=e.dataset.id;D.jobId='';NJ=null}redrawSheet()},
+  pickClientNew:()=>{const q=(document.getElementById('cpq')||{}).value||'';openClientEditor({id:uid(),name:q.trim().slice(0,80),mobile:'',emails:[''],address:'',notes:'',_new:true},c=>{if(D){D.clientId=c.id;D.jobId='';NJ=null}})},
   newClientFromEditor:()=>{openClientEditor(null,c=>{if(D){D.clientId=c.id;D.jobId='';NJ=null}})},
   sameBilling:e=>{NJ.same=e.checked;if(NJ.same){NJ.address=S.clients[D.clientId]?.address||''}redrawSheet()},
   useLocation:()=>{if(!navigator.geolocation){toast(t('locationFail'));return}navigator.geolocation.getCurrentPosition(pos=>{const v=pos.coords.latitude.toFixed(5)+', '+pos.coords.longitude.toFixed(5);if(NJ)NJ.address=v;redrawSheet()},()=>toast(t('locationFail')),{enableHighAccuracy:true,timeout:15000})},
