@@ -850,6 +850,7 @@ function docMore(id){const d=S.docs[id];if(!d)return;const c=calc(d),isEst=d.kin
    isEst&&!d.accepted&&!d.convertedTo?it('accept',t('markAccepted')):'',
    isEst&&!d.convertedTo&&prim!=='convert'?it('convert',t('convert')):'',
    !isEst&&menuCloudOK()?(sealOk(d)?`<a class="mi" href="${esc(sealLink(d,true))}" target="_blank" rel="noopener">✓ ${rt('Verificar sello BSV','Verify BSV seal')}</a>`:it('sealNow',rt('Sellar en Bitcoin SV','Seal on Bitcoin SV'))):'',
+   !isEst&&d.payTok&&menuCloudOK()?it('revokeAsk','🔒 '+rt('Cambiar link de pago','Change pay link')):'',
    it('copyDoc',t('copyText')),it('duplicate',t('duplicate')),
    `<button class="mi bad" data-act="docDelAsk" data-id="${id}" data-keep="1">${t('del')}</button>`];
   popCard(rows.filter(Boolean).join(''))}
@@ -932,7 +933,7 @@ function alertsPop(){const a=alertsList();const when=t0=>{const m=Math.round((Da
 let ordersSeen=null;
 async function checkOrderAlerts(){if(!menuCloudOK()||!S.profile.menuId)return;try{await loadOrders()}catch(e){return}(ordersState.list||[]).filter(o=>o.status==='new').forEach(o=>{let d={};try{d=typeof o.data==='string'?JSON.parse(o.data):(o.data||{})}catch(e){}
   addAlert('order:'+o.id,'🛒',rt('Pedido nuevo #','New order #')+(o.num||o.id)+(d.name?' · '+String(d.name).slice(0,40):''),'')})}
-function checkAlerts(){try{checkDueAlerts()}catch(e){}try{pullAllSigs()}catch(e){}try{wpPullAll()}catch(e){}try{pullViews()}catch(e){}checkOrderAlerts()}
+function checkAlerts(){try{checkDueAlerts()}catch(e){}try{pullAllSigs()}catch(e){}try{wpPullAll()}catch(e){}try{pullViews()}catch(e){}try{teamPullAll()}catch(e){}checkOrderAlerts()}
 /* ---------- signatures sealed on BSV: in person or by link (firma.html) ---------- */
 function sigSealLink(sl){return new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#n='+sl.net+'&t='+sl.txid+'&h='+sl.h+'&k=sig'}
 async function sealSig(d,quiet){const sg=d&&d.sig;if(!sg||(sg.seal&&sg.seal.txid)||!menuCloudOK())return null;
@@ -1351,6 +1352,83 @@ function startContactReview(list){
   if(pickedContacts.length===1&&C){const c=pickedContacts[0];C.name=c.name;C.mobile=c.mobile||'';C.emails=c.emails&&c.emails.length?c.emails:[''];C.address=c.address||'';redrawSheet();return}
   showSheet(contactsReview());
 }
+/* ---------- 👥 Team access: one link per person. They see only their jobs (sale price and their commission, never your costs)
+   and can ADD notes, photos and changes, never edit or delete. You turn the link off with one tap. ---------- */
+const sha32=async s=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,32);
+function teamJobs(kid){return Object.values(S.jobs).filter(j=>(j.ref&&j.ref.workerId===kid)||(j.team||[]).includes(kid))}
+function teamDoc(k){const p=S.profile;
+  const jobs=teamJobs(k.id).map(j=>{const f=jobFileData(j.id),inv=f.docs.filter(d=>d.kind!=='estimate'&&!d.void);const st={};(j.log||[]).forEach(e=>{if(e.by===k.id&&e.kind==='change'&&e.st&&e.ix!=null)st[e.ix]=e.st});
+    const cl=S.clients[j.clientId]||{};
+    return {id:j.id,n:String(j.name||'').slice(0,80),ad:String(j.address||'').slice(0,140),c:clientName(j.clientId).slice(0,80),
+      cl:{ct:String(cl.contact||'').slice(0,80),ph:String(cl.mobile||'').slice(0,30),em:String((cl.emails||[]).find(Boolean)||'').slice(0,120),ad:String(cl.address||'').slice(0,160)},
+      it:inv.flatMap(d=>(d.items||[]).map(i=>[String(i.desc||'').slice(0,140),+i.qty||0,String(i.unit||'').slice(0,12),r2((+i.qty||0)*(+i.rate||0))])).slice(0,60),
+      b:f.billed,pd:f.collected,cm:j.ref&&j.ref.workerId===k.id?{p:f.pct,a:f.comm,paid:!!(f.commW&&f.commW.paid)}:null,st}});
+  return {v:1,tm:1,s:String(p.company||'').slice(0,80),sp:String(p.phone||'').slice(0,30),n:k.name,l:lang,cur:ccy(),seed:k.team.seed,jobs,...(p.showOnline!==false?{ps:presTok()}:{})}}
+async function teamOffer(k,force){if(!k||!k.team||!menuCloudOK())return;const key=JSON.stringify(teamDoc(k));if(!force&&k.team.key===key)return;
+  await menuRpc('sign_offer',{p_tok:k.team.tok,p_secret:k.team.sec,p_doc:await E2E.encText(k.team.ek,key)});k.team.key=key;persist()}
+function teamLink(k){return new URL('equipo.html',location.href).href.split(/[?#]/)[0]+'#t='+k.team.tok+'&k='+k.team.ek}
+let TEAM_TXT='';
+function teamSharePop(id){const k=S.workers[id];if(!k||!k.team)return;const co=S.profile.company||'',l=teamLink(k);
+  TEAM_TXT=rt(`Hola ${hiName(k)}, este es tu acceso a tus trabajos con ${co}. Ahí ves tus trabajos y tus comisiones, y puedes agregar notas, fotos y cambios: `,`Hi ${hiName(k)}, this is your access to your jobs with ${co}. You can see your jobs and commissions, and add notes, photos and changes: `)+l;
+  const ph=String(k.phone||'').replace(/[^\d+]/g,'');
+  popCard(`<div style="padding:14px 18px 6px"><b style="font-size:17px">🔗 ${rt('Link de acceso para ','Access link for ')+esc(k.name)}</b><p class="small" style="margin:6px 0 0">${rt('Solo ve sus trabajos. Nunca ve tus costos, tu ganancia ni nada más tuyo.','They only see their jobs. Never your costs, your profit or anything else of yours.')}</p></div>
+   ${ph?`<a class="mi" href="https://wa.me/${esc((ph.replace(/^\+/,'').length===10?'1':'')+ph.replace(/^\+/,''))}?text=${encodeURIComponent(TEAM_TXT)}" target="_blank" rel="noopener">WhatsApp</a><a class="mi" href="sms:${esc(ph)}?&body=${encodeURIComponent(TEAM_TXT)}">${rt('Mensaje de texto','Text message')}</a>`:''}
+   <button class="mi" data-act="teamCopy">${rt('Copiar link','Copy link')}</button><button class="mi" data-act="closeMore">${t('cancel')}</button>`)}
+async function teamInvite(id){const k=S.workers[id];if(!k)return;if(!menuCloudOK()){toast(rt('Falta conectar la nube','Cloud is not connected'));return}
+  if(!k.team)k.team={tok:newTok(),sec:newTok(),ek:E2E.newKey(),seed:newTok(),since:Date.now()};k.updatedAt=Date.now();
+  try{await teamOffer(k,true)}catch(e){toast(rt('No se pudo crear el link. Revisa tu internet.','Could not create the link. Check your internet.'));return}
+  commit();redrawSheet();teamSharePop(id)}
+async function teamRevoke(id){const k=S.workers[id];if(!k||!k.team)return;
+  try{await menuRpc('sign_offer',{p_tok:k.team.tok,p_secret:k.team.sec,p_doc:await E2E.encText(k.team.ek,'{"revoked":1}')})}catch(e){toast(rt('No se pudo. Revisa tu internet.','Could not do it. Check your internet.'));return}
+  delete k.team;k.updatedAt=Date.now();commit();redrawSheet();toast(rt('Acceso quitado. Su link ya no abre.','Access removed. Their link no longer opens.'))}
+function b64Blob(dataUrl){const b=atob(dataUrl.split(',')[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Blob([u],{type:'image/jpeg'})}
+const teamBusy={};
+async function teamPullJob(k,j){if(!k||!k.team||!j)return 0;const key=k.id+'|'+j.id;if(teamBusy[key])return 0;teamBusy[key]=1;let got=0;
+  try{j.logN=j.logN||{};let i=j.logN[k.id]||0;
+    for(let n=0;n<25;n++){const tok=await sha32(k.team.seed+'|'+j.id+'|'+i);let rows;try{rows=await menuRpc('sign_get',{p_tok:tok})}catch(e){break}const r=rows&&rows[0];if(!r)break;
+      try{const o=JSON.parse(await E2E.decText(k.team.ek,r.data));if(o&&o.v===1){const kind=['note','photo','change','edit'].includes(o.kind)?o.kind:'note',amt=kind==='change'?r2(Math.min(Math.max(+o.amt||0,0),1e7)):0;
+        const e={id:uid(),ix:i,by:k.id,at:String(o.at||'').slice(0,30)||new Date().toISOString(),kind,text:String(o.text||'').slice(0,1000),amt,st:amt>0?'new':''};
+        if(kind==='edit'){const real=S.jobs[j.id];e.ch=real?teamApplyEdit(real,o.ch):[];if(!e.ch.length){i++;const rj=S.jobs[j.id];if(rj){rj.logN=rj.logN||{};rj.logN[k.id]=i}continue}}
+        if(typeof o.img==='string'&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.img)&&o.img.length<600000){try{const pid='tl_'+e.id;await idb.put(pid,b64Blob(o.img));e.pid=pid}catch(x){}}
+        const real=S.jobs[j.id];if(real){(real.log=real.log||[]).push(e);got++}}}catch(x){}
+      i++;const real=S.jobs[j.id];if(real){real.logN=real.logN||{};real.logN[k.id]=i}}
+    if(got){const real=S.jobs[j.id];real.updatedAt=Date.now();commit();teamOffer(k).catch(()=>{});addAlert('tl:'+j.id+':'+k.id+':'+(real.logN[k.id]),'📋',k.name+rt(' agregó ',' added ')+got+rt(' a la bitácora de ',' to the log of ')+real.name,'');toast('📋 '+k.name+' · '+real.name)}
+  }finally{delete teamBusy[key]}return got}
+let teamLast=0;
+async function teamPullAll(force){if(!menuCloudOK()||(!force&&Date.now()-teamLast<240000))return;teamLast=Date.now();
+  for(const k of Object.values(S.workers||{}).filter(k=>k.team)){try{await teamPullNew(k)}catch(e){}try{await teamOffer(k)}catch(e){}
+    for(const j of teamJobs(k.id)){const f=jobFileData(j.id);if(f.billed>0&&f.collected>=f.billed-0.005&&Date.now()-(j.updatedAt||0)>30*864e5)continue;await teamPullJob(k,j)}}}
+/* edits from the team apply right away; every change is kept with before → after and can be undone */
+const TEAM_FIELDS={c_nm:['client','name',80],c_ct:['client','contact',80],c_ph:['client','mobile',30],c_em:['client','email',120],c_ad:['client','address',160],j_nm:['job','name',80],j_ad:['job','address',160]};
+function teamFieldLabel(f){return ({c_nm:rt('Nombre del cliente','Client name'),c_ct:rt('Contacto','Contact'),c_ph:rt('Teléfono','Phone'),c_em:'Email',c_ad:rt('Dirección del cliente','Client address'),j_nm:rt('Nombre del trabajo','Job name'),j_ad:rt('Dirección del trabajo','Job address')})[f]||f}
+function teamGet(j,f){const d=TEAM_FIELDS[f],cl=S.clients[j.clientId]||{};if(!d)return '';if(d[0]==='job')return String(j[d[1]]||'');if(d[1]==='email')return String((cl.emails||[]).find(Boolean)||'');return String(cl[d[1]]||'')}
+function teamSet(j,f,v){const d=TEAM_FIELDS[f];if(!d)return;if(d[0]==='job'){if(d[1]==='name'&&!v)return;j[d[1]]=v;j.updatedAt=Date.now();return}
+  const cl=S.clients[j.clientId];if(!cl)return;if(d[1]==='name'&&!v)return;if(d[1]==='email'){cl.emails=cl.emails&&cl.emails.length?cl.emails.slice():[''];cl.emails[0]=v}else if(v)cl[d[1]]=v;else delete cl[d[1]];cl.updatedAt=Date.now()}
+function teamApplyEdit(j,ch){const out=[];if(!ch||typeof ch!=='object')return out;Object.keys(TEAM_FIELDS).forEach(f=>{if(!(f in ch))return;const v=String(ch[f]==null?'':ch[f]).replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,TEAM_FIELDS[f][2]);const b=teamGet(j,f);if(v===b)return;if((f==='c_nm'||f==='j_nm')&&!v)return;teamSet(j,f,v);out.push([f,b,v])});return out}
+/* new clients brought by the team: they arrive as a new job, already marked as theirs */
+async function teamPullNew(k){if(!k||!k.team)return 0;const key='new|'+k.id;if(teamBusy[key])return 0;teamBusy[key]=1;let got=0;
+  try{let i=k.team.newN||0;for(let n=0;n<10;n++){const tok=await sha32(k.team.seed+'|new|'+i);let rows;try{rows=await menuRpc('sign_get',{p_tok:tok})}catch(e){break}const r=rows&&rows[0];if(!r)break;
+      try{const o=JSON.parse(await E2E.decText(k.team.ek,r.data));const c=s2=>String(s2==null?'':s2).replace(/[\u0000-\u001f\u007f]/g,' ').trim();
+        if(o&&o.v===1&&c(o.c_nm)){const nm=c(o.c_nm).slice(0,80);let cl=Object.values(S.clients).find(x=>x.name.trim().toLowerCase()===nm.toLowerCase());
+          if(!cl){cl={id:uid(),name:nm,mobile:c(o.c_ph).slice(0,30),emails:[c(o.c_em).slice(0,120)],address:c(o.c_ad).slice(0,160),notes:'',updatedAt:Date.now()};if(c(o.c_ct))cl.contact=c(o.c_ct).slice(0,80);S.clients[cl.id]=cl}
+          const pct=+S.profile.lastRefPct||40;const j={id:uid(),name:(c(o.j_nm)||nm).slice(0,80),clientId:cl.id,address:(c(o.j_ad)||c(o.c_ad)).slice(0,160),ref:{workerId:k.id,pct},team:[],from:{by:k.id,at:String(o.at||'').slice(0,30)},updatedAt:Date.now()};
+          const txt=[c(o.text).slice(0,1000),+o.amt>0?rt('Precio estimado: ','Estimated price: ')+money(+o.amt):''].filter(Boolean).join('\n');
+          if(txt)j.log=[{id:uid(),by:k.id,at:j.from.at||new Date().toISOString(),kind:'note',text:txt,amt:0,st:''}];
+          S.jobs[j.id]=j;got++;addAlert('tn:'+k.id+':'+i,'🆕',k.name+rt(' trajo un cliente nuevo: ',' brought a new client: ')+nm,'');toast('🆕 '+k.name+' · '+nm)}}catch(x){}
+      i++;k.team.newN=i;k.updatedAt=Date.now()}
+    if(got){commit();teamOffer(k,true).catch(()=>{})}}finally{delete teamBusy[key]}return got}
+function teamForJob(jid){return Object.values(S.workers||{}).filter(k=>k.team&&teamJobs(k.id).some(j=>j.id===jid))}
+/* job file: who sees it, and the log */
+function jobTeamHTML(jid){const j=S.jobs[jid];if(!j)return '';const who=teamForJob(jid),log=(j.log||[]).slice().sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+  const hasTeam=Object.values(S.workers||{}).some(k=>k.team);
+  const head=`<div class="gl" style="margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center"><span>📋 ${rt('Bitácora del equipo','Team log')}</span>${hasTeam?`<button class="linkbtn" style="padding:0" data-act="jobTeamAsk" data-id="${jid}">👥 ${rt('Compartir','Share')}</button>`:''}</div>`;
+  const whoLine=who.length?`<p class="small" style="margin:0 0 8px">👥 ${rt('Lo ven: ','Shared with: ')+who.map(k=>esc(k.name)).join(', ')}</p>`:hasTeam?'':`<p class="small" style="margin:0 0 8px">${rt('Dale acceso a alguien de tu equipo desde su archivo (👷 Pagos a trabajadores → su nombre → 🔗 Darle acceso). Así puede agregar notas, fotos y cambios aquí.','Give someone on your team access from their file (👷 Worker payments → their name → 🔗 Give access). Then they can add notes, photos and changes here.')}</p>`;
+  const inv=Object.values(S.docs).filter(d=>d.jobId===jid&&d.kind!=='estimate'&&!d.void&&calc(d).balance>0.005).sort(byNumDesc)[0];
+  const rows=log.slice(0,40).map(e=>{const k=S.workers[e.by]||{};return `<div class="kv" style="align-items:flex-start"><span style="min-width:0;flex:1;text-align:left">${({note:'📝',photo:'📷',change:'🔧',edit:'✏️'})[e.kind]||'📝'} <b>${esc(k.name||'')}</b> <span class="small">${esc(new Date(e.at).toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>${e.text?`<br><span style="white-space:pre-wrap">${esc(e.text)}</span>`:''}${e.kind==='edit'?(e.ch||[]).map(c=>`<br><span class="small">${esc(teamFieldLabel(c[0]))}:</span> <s class="small">${esc(c[1]||'—')}</s> → <b>${esc(c[2]||'—')}</b>`).join('')+(e.undone?`<br><span class="small">↩ ${rt('deshecho','undone')}</span>`:`<br><button class="linkbtn" style="padding:4px 0 0" data-act="tlUndo" data-id="${jid}" data-e="${e.id}">↩ ${rt('Deshacer','Undo')}</button>`):''}${e.pid?`<br><img data-photo="${esc(e.pid)}" alt="" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}
+    ${e.kind==='change'&&e.amt>0?`<br><span class="small">${e.st==='ok'?'✓ '+rt('aprobado','approved')+(e.inv?' · '+rt('en factura #','on invoice #')+esc(e.inv):''):e.st==='no'?'✕ '+rt('no aprobado','declined'):'⏳ '+rt('por aprobar','to approve')}</span>${e.st==='new'?`<span style="display:flex;gap:8px;margin-top:6px"><button class="btn" style="min-height:38px;padding:0 14px" data-act="tlSet" data-id="${jid}" data-e="${e.id}" data-v="ok">✓ ${rt('Aprobar','Approve')}</button><button class="btn" style="min-height:38px;padding:0 14px" data-act="tlSet" data-id="${jid}" data-e="${e.id}" data-v="no">✕ No</button></span>`:''}${e.st==='ok'&&!e.inv&&inv?`<button class="linkbtn" style="padding:4px 0 0" data-act="tlToInv" data-id="${jid}" data-e="${e.id}">+ ${rt('Agregar a la factura #','Add to invoice #')+esc(inv.number)}</button>`:''}`:''}</span>${e.kind==='change'&&e.amt>0?`<span class="num" style="${e.st==='no'?'text-decoration:line-through;opacity:.6':''}">${money(e.amt)}</span>`:''}</div>`}).join('');
+  const from=j.from&&S.workers[j.from.by]?`<p class="small" style="margin:0 0 8px">🆕 ${rt('Cliente agregado por ','Client added by ')+esc(S.workers[j.from.by].name)}</p>`:'';
+  return head+from+whoLine+(rows?`<div class="group" style="padding-top:4px">${rows}</div>`:'')}
+
 /* ---------- 📁 Files for people: each client and each worker gets one screen with everything and quick actions ---------- */
 function quickContact(phone,email,addr){const ph=String(phone||'').replace(/[^\d+]/g,'');const b=(href,ico,l,ext)=>`<a class="qa" href="${esc(href)}"${ext?' target="_blank" rel="noopener"':''}><span>${ico}</span>${esc(l)}</a>`;
   const out=[];if(ph.length>=7){out.push(b('tel:'+ph,'📞',rt('Llamar','Call')));out.push(b('https://wa.me/'+(ph.replace(/^\+/,'').length===10?'1':'')+ph.replace(/^\+/,''),'💬','WhatsApp',1));out.push(b('sms:'+ph,'✉️',rt('Mensaje','Text')))}
@@ -1387,12 +1465,15 @@ function workerFile(id){return{live:true,render(){
   const owe=r2(open.reduce((s,w)=>s+wpCalc(w).total,0)),paidYr=r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0));
   const jobs=[...new Set(ws.map(w=>w.jobId).filter(j=>j&&S.jobs[j]))].map(j=>S.jobs[j]);
   const pt=k.payout;
-  return sheetHead((wkType(k)==='sub'?'🏗️ ':'👷 ')+k.name,{right:`<button class="textbtn" data-act="wkEdit" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
+  return sheetHead(wkIco(k)+' '+k.name,{right:`<button class="textbtn" data-act="wkEdit" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
   <div class="cards" style="margin-top:14px"><div class="card ${owe>0.005?'bad':''}"><span class="lbl">${rt('Le debes','You owe')}</span><span class="val num">${money(owe)}</span></div><div class="card good"><span class="lbl">${rt('Pagado en ','Paid in ')+yr}</span><span class="val num">${money(paidYr)}</span></div></div>
   ${k.contact?`<p class="small" style="margin:10px 0 0">👤 ${rt('Contacto: ','Contact: ')+esc(k.contact)}</p>`:''}
+  ${(()=>{const rj=Object.values(S.jobs).filter(j=>j.ref&&j.ref.workerId===id);if(!rj.length)return '';const tot=rj.reduce((s,j)=>s+jobFileData(j.id).comm,0);return `<p class="small" style="margin:10px 0 0">🤝 ${rt('Clientes que trajo: ','Clients brought: ')+rj.length} · ${rt('Comisiones ','Commissions ')+money(tot)}</p>`})()}
   ${quickContact(k.phone,k.email,'')}
   <div class="group">${pt?`<div class="kv"><span>${rt('Cobra por','Gets paid by')}</span><span>${esc(wpmName(pt.m))}${pt.v?`<br><button class="linkbtn" style="padding:0;justify-content:flex-end;overflow-wrap:anywhere" data-act="wkCopyPay" data-id="${id}">⧉ ${esc(pt.v)}</button>`:''}</span></div>`:`<div class="kv"><span>${rt('Cobra por','Gets paid by')}</span><span class="small">${rt('Lo pone él en el link','They add it in the link')}</span></div>`}
    <div class="kv"><span>W-9</span><span>${k.w9?'✓ '+rt('Recibido','On file'):`<button class="linkbtn" style="padding:0;justify-content:flex-end" data-act="wkW9" data-id="${id}">${rt('Marcar recibido','Mark on file')}</button>`}</span></div></div>
+  <div class="group"><div class="kv"><span>🔗 ${rt('Acceso a sus trabajos','Access to their jobs')}<br><span class="small">${k.team?rt('Ve ','Sees ')+teamJobs(id).length+rt(' trabajo(s). Puede agregar clientes nuevos, editar sus datos, y agregar notas, fotos y cambios',' job(s). Can add new clients, edit their details, and add notes, photos and changes'):rt('Con un link ve solo sus trabajos, agrega clientes nuevos, edita sus datos y agrega notas, fotos y cambios. No puede borrar.','With a link they see only their jobs, add new clients, edit their details and add notes, photos and changes. They cannot delete.')}</span></span>
+   <span>${k.team?`<button class="linkbtn" style="padding:0;justify-content:flex-end" data-act="teamShare" data-id="${id}">${rt('Mandar link','Send link')}</button><br><button class="linkbtn" style="padding:6px 0 0;justify-content:flex-end;color:var(--bad)" data-act="teamRevokeAsk" data-id="${id}">🚫 ${rt('Quitar acceso','Remove access')}</button>`:`<button class="linkbtn" style="padding:0;justify-content:flex-end" data-act="teamInvite" data-id="${id}">${rt('Darle acceso','Give access')}</button>`}</span></div></div>
   <div class="btns"><button class="btn primary" data-act="wkNewPay" data-id="${id}">+ ${rt('Nuevo pago','New payment')}</button>${open.length>1?`<button class="btn" data-act="wkPayAll" data-id="${id}">💵 ${rt('Pagar todo ','Pay all ')+money(owe)}</button>`:''}</div>
   <div class="chips" style="margin-top:14px"><button class="chip" data-act="wkTab" data-v="pays" aria-pressed="${wkTab==='pays'}">${rt('Pagos','Payments')} (${ws.length})</button><button class="chip" data-act="wkTab" data-v="jobs" aria-pressed="${wkTab==='jobs'}">📁 ${rt('Trabajos','Jobs')} (${jobs.length})</button></div>
   ${wkTab==='jobs'?(jobs.length?`<div class="list">${jobs.map(j=>{const mine=ws.filter(w=>w.jobId===j.id).reduce((s,w)=>s+(w.paid?+w.paid.amt:wpCalc(w).total),0);return `<button class="row" data-act="jobFile" data-id="${j.id}"><div class="main"><div class="t1">📁 ${esc(j.name)}</div><div class="t2">${esc(clientName(j.clientId))}${j.address?' · '+esc(j.address):''}</div></div><div class="amt num"><div class="a1">${money(mine)}</div></div></button>`}).join('')}</div>`:`<div class="empty">${t('noData')}</div>`)
@@ -1927,24 +2008,24 @@ function receiptLink(o){return new URL('recibo.html',location.href).href.split(/
 async function receiptPDF(d,pid){
   if(!d)return;
   if(!window.jspdf){toast(rt('No cargó la herramienta de PDF. Revisa tu Internet.','PDF library did not load. Check your connection.'));return}
-  const o=receiptData(d,pid);if(!o)return;const h=await rCode(o);const link=receiptLink(o);
+  const o=receiptData(d,pid);if(!o)return;const h=await rCode(o);const ES=docLang(d)==='es',T=(a,b)=>ES?a:b;o.l=ES?'es':'en';const link=receiptLink(o);
   const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'pt',format:'letter'});const W=612,M=48;let y=64;
   const fm=v=>{try{return new Intl.NumberFormat('en-US',{style:'currency',currency:o.cur}).format(+v)}catch(e){return o.cur+' '+v}};
   doc.setFillColor(0,0,0);doc.rect(0,0,W,96,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(o.s||'',M,y);
   doc.setFontSize(10);doc.setFont('helvetica','normal');doc.text([fmtPhone(S.profile.phone),S.profile.email].filter(Boolean).join('  ·  '),M,y+18);doc.setTextColor(0);
-  y=140;doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text('RECIBO DE PAGO / PAYMENT RECEIPT',M,y);
+  y=140;doc.setFont('helvetica','bold');doc.setFontSize(20);doc.text(T('RECIBO DE PAGO','PAYMENT RECEIPT'),M,y);
   y+=34;doc.setFontSize(11);
-  const rows=[['Recibo / Receipt #',o.n+'-'+o.k],['Factura / Invoice #',o.n],['Cliente / Client',o.c||'-'],['Fecha / Date',o.dt],['Método / Method',o.m||'-'],...(o.mm?[['Memo',o.mm]]:[]),...(o.r?[['Transacción / Transaction',o.r]]:[]),...(o.ad?[['Dirección / Address',o.ad]]:[]),['Total de la factura / Invoice total',fm(o.t)],['Saldo pendiente / Balance due',fm(o.b)]];
+  const rows=[[T('Recibo #','Receipt #'),o.n+'-'+o.k],[T('Factura #','Invoice #'),o.n],[T('Cliente','Client'),o.c||'-'],[T('Fecha','Date'),dateIn(o.dt,ES?'es':'en')||o.dt],[T('Método','Method'),o.m||'-'],...(o.mm?[['Memo',o.mm]]:[]),...(o.r?[[T('Transacción','Transaction'),o.r]]:[]),...(o.ad?[[T('Dirección','Address'),o.ad]]:[]),[T('Total de la factura','Invoice total'),fm(o.t)],[T('Saldo pendiente','Balance due'),fm(o.b)]];
   rows.forEach(([k,v])=>{doc.setFont('helvetica','normal');doc.setTextColor(110);doc.text(k,M,y);doc.setTextColor(0);const tl=doc.splitTextToSize(String(v),W-2*M-220);doc.text(tl,M+220,y);y+=18*Math.max(1,tl.length)});
-  y+=14;doc.setDrawColor(0);doc.line(M,y-12,W-M,y-12);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text('Pagado / Paid',M,y+8);doc.text(fm(o.a),W-M,y+8,{align:'right'});
+  y+=14;doc.setDrawColor(0);doc.line(M,y-12,W-M,y-12);doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(T('Pagado','Paid'),M,y+8);doc.text(fm(o.a),W-M,y+8,{align:'right'});
   y+=44;doc.setDrawColor(200);doc.rect(M,y,140,140);drawQR(doc,link,M+6,y+6,128,'L');
-  doc.setFontSize(10);doc.setFont('helvetica','bold');doc.text('Código del recibo / Receipt code',M+160,y+20);
+  doc.setFontSize(10);doc.setFont('helvetica','bold');doc.text(T('Código del recibo','Receipt code'),M+160,y+20);
   doc.setFont('courier','bold');doc.setFontSize(17);doc.text(rShort(h),M+160,y+46);
   doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(80);
-  doc.text(doc.splitTextToSize('Este código es único para este pago. Escanea el QR para ver el recibo original. / This code is unique to this payment. Scan the QR to see the original receipt.',W-2*M-160),M+160,y+70);
+  doc.text(doc.splitTextToSize(T('Este código es único para este pago. Escanea el QR para ver el recibo original.','This code is unique to this payment. Scan the QR to see the original receipt.'),W-2*M-160),M+160,y+70);
   doc.setFontSize(7);doc.text('SHA-256 '+h,M,y+156);doc.setTextColor(0);
-  if(o.pf){let py=y+180;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text('Prueba de pago / Payment proof',M,py);py+=13;doc.setFont('courier','normal');doc.setFontSize(7);const pl=doc.splitTextToSize(o.pf,W-2*M);doc.text(pl,M,py);py+=pl.length*8+6;doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80);doc.text(doc.splitTextToSize('Para comprobarla: en una billetera de Monero abre Prueba / Comprobar, y pega la transacción, la dirección, el memo como mensaje y esta prueba. / To check it: in a Monero wallet open Prove / Check and paste the transaction, the address, the memo as the message and this proof.',W-2*M),M,py);doc.setTextColor(0)}
-  const name=`Recibo-${o.n}-${o.k}.pdf`;const file=new File([doc.output('blob')],name,{type:'application/pdf'});
+  if(o.pf){let py=y+180;doc.setFont('helvetica','bold');doc.setFontSize(10);doc.text(T('Prueba de pago','Payment proof'),M,py);py+=13;doc.setFont('courier','normal');doc.setFontSize(7);const pl=doc.splitTextToSize(o.pf,W-2*M);doc.text(pl,M,py);py+=pl.length*8+6;doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(80);doc.text(doc.splitTextToSize(T('Para comprobarla: en una billetera de Monero abre Prueba / Comprobar, y pega la transacción, la dirección, el memo como mensaje y esta prueba.','To check it: in a Monero wallet open Prove / Check and paste the transaction, the address, the memo as the message and this proof.'),W-2*M),M,py);doc.setTextColor(0)}
+  const name=`${T('Recibo','Receipt')}-${o.n}-${o.k}.pdf`;const file=new File([doc.output('blob')],name,{type:'application/pdf'});
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
   doc.save(name);
 }
@@ -2013,6 +2094,13 @@ async function ensurePayShort(d){if(!d||d.kind==='estimate'||!menuCloudOK())retu
     let sid='';try{await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret});sid=S.profile.sellerId}
     catch(e){await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body})}const real=S.docs[d.id]||d;real.payTok=d.payTok;real.paySecret=d.paySecret;real.payEK=d.payEK;real.payKey=key;real.paySid=sid||'';persist()}catch(e){}finally{delete payUp[d.id]}})();
   return payUp[d.id]}
+/* 🔒 kill a pay link (sent to the wrong person, forwarded…): the old link stops working forever and a new one is made */
+async function revokePayLink(id){const d=S.docs[id];if(!d||!d.payTok||!menuCloudOK())return false;
+  const body=E2E.isKey(d.payEK)?await E2E.encText(d.payEK,'{"revoked":1}'):'{"revoked":1}';
+  try{if(d.paySid)await menuRpc('pay_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body,p_sid:S.profile.sellerId,p_ssecret:S.profile.sellerSecret});else throw 0}
+  catch(e){await menuRpc('sign_offer',{p_tok:d.payTok,p_secret:d.paySecret,p_doc:body})}
+  ['payTok','paySecret','payEK','payKey','paySid','viewTok','liveTok','liveSec'].forEach(k=>delete d[k]);d.updatedAt=Date.now();delete LIVE[d.id];commit();
+  try{await ensurePayShort(d)}catch(e){}return true}
 async function sharePayLink(d){await ensurePayShort(d);const l=payLink(d);if(!l){toast(rt('Agrega un método de pago en Mi cartera','Add a payment method in My wallet'));return}
   const txt=rt('Paga la factura #','Pay invoice #')+d.number+' · '+money(calc(d).balance);
   try{if(navigator.share){await navigator.share({title:txt,text:txt,url:l});return}}catch(e){if(e&&e.name==='AbortError')return}
@@ -2072,17 +2160,36 @@ function jobFileData(jid){
   const billed=inv.reduce((s,d)=>s+calc(d).total,0),collected=inv.reduce((s,d)=>s+calc(d).paid,0);
   const wps=Object.values(S.wpays||{}).filter(w=>w.jobId===jid).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const exps=Object.values(S.expenses).filter(x=>x.jobId===jid).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const spent=exps.reduce((s,x)=>s+(+x.amount||0),0),crewOwed=wps.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0);
-  return{docs,billed:r2(billed),collected:r2(collected),wps,exps:exps.filter(x=>!x.wpId),spent:r2(spent),crewOwed:r2(crewOwed),profit:r2(billed-spent-crewOwed)}}
+  /* the referral commission is not a cost of the job: it is a share of the profit, so it is left out of the base */
+  const isComm=w=>w&&w.kind==='comm',commIds=new Set(wps.filter(isComm).map(w=>w.id));
+  const spent=exps.filter(x=>!commIds.has(x.wpId)).reduce((s,x)=>s+(+x.amount||0),0),crewOwed=wps.filter(w=>!w.paid&&!isComm(w)).reduce((s,w)=>s+wpCalc(w).total,0);
+  const base=r2(billed-spent-crewOwed),j=S.jobs[jid]||{},ref=j.ref&&S.workers[j.ref.workerId]?j.ref:null,pct=ref?Math.min(100,Math.max(0,+ref.pct||0)):0;
+  const comm=ref?r2(Math.max(0,base)*pct/100):0,commW=wps.find(isComm)||null;
+  return{docs,billed:r2(billed),collected:r2(collected),wps,exps:exps.filter(x=>!x.wpId),spent:r2(spent),crewOwed:r2(crewOwed),base,ref,pct,comm,commW,profit:r2(base-comm)}}
+/* 🤝 who brought the client: a share of the real profit, after subs, dump, fuel and everything else */
+function jobRefHTML(jid,f){const j=S.jobs[jid];if(!j)return '';
+  if(!f.ref)return `<button class="btn" style="margin-top:12px" data-act="jobRefAsk" data-id="${jid}">🤝 ${rt('¿Alguien de tu equipo trajo este cliente?','Did someone on your team bring this client?')}</button>`;
+  const k=S.workers[f.ref.workerId],w=f.commW,owed=r2(f.billed-f.collected);
+  return `<div class="group" style="margin-top:12px"><div class="gl" style="display:flex;justify-content:space-between;align-items:center"><span>🤝 ${rt('Cliente que trajo ','Client brought by ')}${esc(k.name)}</span><button class="linkbtn" style="padding:0" data-act="jobRefAsk" data-id="${jid}">${t('edit')}</button></div>
+   <div class="kv"><span>${rt('Ganancia del trabajo','Job profit')}<br><span class="small">${rt('después de subs, basura, gasolina y todo','after subs, dump, fuel and everything')}</span></span><span class="num">${money(f.base)}</span></div>
+   <div class="kv"><span>${rt('Comisión ','Commission ')}${f.pct}%</span><span class="num" style="font-weight:700">${money(f.comm)}</span></div>
+   <div class="kv"><span>${rt('Te queda a ti','You keep')}</span><span class="num green" style="font-weight:700">${money(f.profit)}</span></div>
+   ${owed>0.005?`<p class="small" style="margin:8px 0 0">⏳ ${rt('El cliente todavía debe ','The client still owes ')+money(owed)}. ${rt('Normalmente la comisión se paga cuando el cliente paga.','Usually the commission is paid once the client pays.')}</p>`:''}
+   ${w?`<button class="row" style="margin-top:8px" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">WP-${w.num} · ${rt('Comisión','Commission')}</div><div style="margin-top:4px">${wpBadge(wpStatus(w))}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:wpCalc(w).total)}</div></div></button>`
+     :f.comm>0.005?`<button class="btn primary" style="margin-top:10px" data-act="jobRefPay" data-id="${jid}">💵 ${rt('Pagar comisión ','Pay commission ')+money(f.comm)}</button>`:''}</div>`}
+function jobRefSync(jid){/* keep an unpaid commission in step with the job's numbers */const f=jobFileData(jid),w=f.commW;if(!w||w.paid||!w.items||!w.items[0])return;
+  if(Math.abs((+w.items[0].rate||0)-f.comm)>0.004){w.items[0].rate=f.comm;w.items[0].desc=rt('Comisión ','Commission ')+f.pct+'% · '+((S.jobs[jid]||{}).name||'');wpTouch(w);commit();if(w.tok)wpSync(w)}}
 function jobFile(jid){return{live:true,render(){
   const j=S.jobs[jid];if(!j)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
-  const f=jobFileData(jid),cl=S.clients[j.clientId]||{};
+  jobRefSync(jid);const f=jobFileData(jid),cl=S.clients[j.clientId]||{};
   const wrow=w=>{const c=wpCalc(w),st=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">👷 ${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}</div><div style="margin-top:4px">${wpBadge(st)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`};
   const xrow=x=>`<button class="row" data-act="editExpense" data-id="${x.id}"><div class="main"><div class="t1">${esc(x.vendor||catLabel(x.category))}</div><div class="t2">${fdate(x.date)} · ${esc(catLabel(x.category))}</div></div><div class="amt num"><div class="a1">${money(x.amount)}</div></div></button>`;
   return sheetHead('📁 '+j.name)+`<div class="wrap sheet-b">
   <p class="small" style="margin:12px 0 0">${esc(cl.name||'')}${j.address?` · <a class="linkbtn" style="padding:0;display:inline" href="${mapsURL(j.address)}" target="_blank" rel="noopener">${esc(j.address)}</a>`:''}</p>
   <div class="cards" style="margin-top:12px"><div class="card"><span class="lbl">${rt('Facturado','Billed')}</span><span class="val num">${money(f.billed)}</span><span class="small num">${rt('Cobrado ','Collected ')+money(f.collected)}</span></div>
-   <div class="card"><span class="lbl">${rt('Ganancia','Profit')}</span><span class="val num ${f.profit>=0?'green':'red'}">${money(f.profit)}</span><span class="small num">${rt('Gastos ','Costs ')+money(f.spent+f.crewOwed)}</span></div></div>
+   <div class="card"><span class="lbl">${rt('Ganancia','Profit')}</span><span class="val num ${f.profit>=0?'green':'red'}">${money(f.profit)}</span><span class="small num">${rt('Gastos ','Costs ')+money(f.spent+f.crewOwed)}${f.comm>0.005?' · 🤝 '+money(f.comm):''}</span></div></div>
+  ${jobRefHTML(jid,f)}
+  ${jobTeamHTML(jid)}
   <div class="gl" style="margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center"><span>👷 ${rt('Quién hizo el trabajo','Who did the work')}</span>${f.crewOwed>0.005?`<span class="red num" style="text-transform:none;letter-spacing:0">${rt('Por pagar ','To pay ')+money(f.crewOwed)}</span>`:''}</div>
   ${f.wps.length?`<div class="list">${f.wps.map(wrow).join('')}</div>`:`<p class="small" style="margin:0 0 6px">${rt('Agrega al trabajador o subcontratista que hizo este trabajo y págale desde aquí.','Add the worker or sub who did this job and pay them from here.')}</p>`}
   <button class="btn" style="margin-top:8px" data-act="jobAddWorker" data-id="${jid}">+ ${rt('Agregar trabajador y pago','Add worker and payment')}</button>
@@ -2527,6 +2634,14 @@ Por cada renglón repite los 4: item, qty, unit, price, en ese orden. type=sub s
 For each line repeat all 4: item, qty, unit, price, in that order. type=sub for a company or crew, type=worker for one worker or helper. Prices with a decimal point (2.45). URL-encode every value (space = %20). Leave out anything you do not know. Show the full link as plain text, not hidden behind other words.`);
     window._aiPrompt=pr;popCard(`<div style="padding:16px 18px"><b>🤖 ${rt('Usar con tu asistente de IA','Use with your AI assistant')}</b><p class="small">${rt('Copia esta instrucción y pégala en Claude, ChatGPT u otro asistente. Luego dile el trabajo (por ejemplo: "techo para Lalo, 25 cuadros a $200", "gasté $245 en Menards para el techo de Smith" o "págale a Hugo 2 días a $200 en el trabajo de Smith") y te da un link. Al tocarlo se abre listo para revisar. Tus datos no salen de tu teléfono. Consejo: abre los links en el mismo navegador donde instalaste la app (deja presionado el link → Abrir con Chrome).','Copy this instruction and paste it into Claude, ChatGPT or another assistant. Then describe the job (for example: "roof for Lalo, 25 squares at $200", "spent $245 at Menards for the Smith roof" or "pay Hugo 2 days at $200 on the Smith job") and it gives you a link. Tap it and it opens ready to review. Your data never leaves your phone. Tip: open the links in the same browser where you installed the app (long-press the link → Open in Chrome).')}</p><div class="small mono" style="max-height:120px;overflow:auto;background:#0f1115;border-radius:8px;padding:8px;word-break:break-all">${esc(pr)}</div><button class="btn primary" style="width:100%;margin-top:10px" data-act="aiCopy" data-keep="1">${rt('Copiar instrucción','Copy instruction')}</button></div>`)},
   linkYesX:()=>linkOpenExtra(),
+  revokeAsk:e=>{const id=e.dataset.id;setTimeout(()=>popCard(`<div style="padding:16px 18px"><b style="font-size:17px">🔒 ${rt('Cambiar link de pago','Change pay link')}</b>
+    <p class="small" style="margin:8px 0 0">${rt('El link que ya mandaste <b>deja de funcionar para siempre</b>, también el del PDF y el QR. Quien lo abra verá "link no válido". Se crea un link nuevo para mandárselo a la persona correcta.','The link you already sent <b>stops working forever</b>, including the one in the PDF and the QR. Whoever opens it sees "link not valid". A new link is made to send to the right person.')}</p>
+    <p class="small" style="margin:8px 0 0">${rt('Úsalo si la mandaste a la persona equivocada.','Use it if you sent it to the wrong person.')}</p>
+    <div class="btns" style="margin-top:12px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn bad" data-act="revokeDo" data-id="${id}">${rt('Apagar link viejo','Turn off old link')}</button></div></div>`),30)},
+  revokeDo:async e=>{const id=e.dataset.id;toast(rt('Apagando el link…','Turning off the link…'));let ok=false;try{ok=await revokePayLink(id)}catch(x){}
+    if(ok){redrawSheet();setTimeout(()=>popCard(`<div style="padding:16px 18px"><b style="font-size:17px">✓ ${rt('Link viejo apagado','Old link turned off')}</b><p class="small" style="margin:8px 0 0">${rt('Ya nadie puede abrir el link anterior. Revisa el correo del cliente y vuelve a mandar la factura: se manda con el link nuevo.','Nobody can open the old link now. Check the client email and send the invoice again: it goes with the new link.')}</p>
+      <div class="btns" style="margin-top:12px"><button class="btn" data-act="closeMore">OK</button><button class="btn primary" data-act="openSend" data-id="${id}">${rt('Mandar otra vez','Send again')}</button></div></div>`),60)}
+    else toast(rt('No se pudo. Revisa tu internet y vuelve a intentar.','Could not do it. Check your internet and try again.'))},
   aiCopy:()=>{try{navigator.clipboard.writeText(window._aiPrompt||'').then(()=>toast(rt('✓ Copiado','✓ Copied')),()=>toast(rt('No se pudo copiar','Could not copy')))}catch(e){toast(rt('No se pudo copiar','Could not copy'))}},linkNo:()=>{LP=null;closeMore()},
   newEstimate:()=>openEditor(newDoc('estimate')),
   fab:()=>openFabMenu(),
@@ -2632,17 +2747,50 @@ For each line repeat all 4: item, qty, unit, price, in that order. type=sub for 
     ${wkType(k)==='sub'?`<div class="field"><label for="wk-c">${rt('Persona de contacto','Contact person')}</label><input class="in" id="wk-c" maxlength="80" value="${esc(k.contact||'')}" placeholder="${rt('Ej. Mario, el jefe de la cuadrilla','e.g. Mario, the crew boss')}"></div>`:''}
     <div class="field"><label for="wk-p">${rt('Teléfono','Phone')}</label><input class="in" id="wk-p" type="tel" maxlength="30" value="${esc(k.phone||'')}"></div>
     <div class="field"><label for="wk-e">Email</label><input class="in" id="wk-e" type="email" maxlength="120" value="${esc(k.email||'')}"></div>
-    <div class="field"><label for="wk-t">${rt('Tipo','Type')}</label><select class="in" id="wk-t"><option value="sub" ${wkType(k)==='sub'?'selected':''}>🏗️ ${rt('Subcontratista','Subcontractor')}</option><option value="worker" ${wkType(k)==='worker'?'selected':''}>👷 ${rt('Trabajador','Worker')}</option></select></div>
+    <div class="field"><label for="wk-t">${rt('Tipo','Type')}</label><select class="in" id="wk-t"><option value="sub" ${wkType(k)==='sub'?'selected':''}>🏗️ ${rt('Subcontratista','Subcontractor')}</option><option value="worker" ${wkType(k)==='worker'?'selected':''}>👷 ${rt('Trabajador','Worker')}</option><option value="rep" ${wkType(k)==='rep'?'selected':''}>🤝 ${rt('Vendedor / supervisor','Sales / supervisor')}</option></select></div>
     <label class="check" style="margin:6px 0 12px"><input type="checkbox" id="wk-w9" ${k.w9?'checked':''}> ${rt('W-9 recibido','W-9 on file')}</label>
     <button class="btn primary" data-act="wkSave" data-id="${k.id}">${t('save')}</button></div>`)},
-  wkSave:e=>{const k=S.workers[e.dataset.id];if(!k)return;const n=($('#wk-n').value||'').trim();if(n)k.name=n.slice(0,80);k.phone=($('#wk-p').value||'').trim().slice(0,30);k.email=($('#wk-e').value||'').trim().slice(0,120);k.w9=$('#wk-w9').checked;{const ce=document.getElementById('wk-c');if(ce){k.contact=ce.value.trim().slice(0,80);if(!k.contact)delete k.contact}}k.type=$('#wk-t').value==='worker'?'worker':'sub';k.updatedAt=Date.now();commit();redrawSheet()},
+  wkSave:e=>{const k=S.workers[e.dataset.id];if(!k)return;const n=($('#wk-n').value||'').trim();if(n)k.name=n.slice(0,80);k.phone=($('#wk-p').value||'').trim().slice(0,30);k.email=($('#wk-e').value||'').trim().slice(0,120);k.w9=$('#wk-w9').checked;{const ce=document.getElementById('wk-c');if(ce){k.contact=ce.value.trim().slice(0,80);if(!k.contact)delete k.contact}}k.type=['worker','rep'].includes($('#wk-t').value)?$('#wk-t').value:'sub';k.updatedAt=Date.now();commit();redrawSheet()},
   wkPayAll:e=>wkPayAllPop(e.dataset.id),
   wkPayAllSave:e=>{const id=e.dataset.id,k=S.workers[id];if(!k)return;const d=$('#wpa-d').value||todayISO(),mk=$('#wpa-m').value,ref=($('#wpa-r').value||'').trim().slice(0,60);
     const open=wpList().filter(w=>w.workerId===id&&!w.paid);open.forEach(w=>{const a=wpCalc(w).total;w.paid={amt:a,date:d,m:wpmName(mk),mk,ref,at:Date.now(),batch:open.length};
       const eid=w.expenseId&&S.expenses[w.expenseId]?w.expenseId:uid();w.expenseId=eid;S.expenses[eid]={...(S.expenses[eid]||{}),id:eid,date:d,vendor:wpName(w),category:'crew',amount:a,jobId:w.jobId||'',note:'WP-'+w.num+' · '+w.paid.m+(ref?' · '+ref:''),wpId:w.id,updatedAt:Date.now()};wpTouch(w)});
     commit();open.forEach(w=>{if(w.tok)wpSync(w)});redrawSheet();toast(rt('Pagos guardados','Payments saved'));
     const withLink=open.filter(w=>w.tok);if(withLink.length)setTimeout(()=>wkSignLinks(id,withLink.map(w=>w.id)),400)},
-  jobFile:e=>{if(S.jobs[e.dataset.id])showSheet(jobFile(e.dataset.id))},
+  teamInvite:e=>teamInvite(e.dataset.id),
+  teamShare:e=>{const k=S.workers[e.dataset.id];if(k&&k.team){teamOffer(k,true).catch(()=>{});teamSharePop(k.id)}},
+  teamCopy:async()=>{try{await navigator.clipboard.writeText(TEAM_TXT);toast(rt('Copiado','Copied'))}catch(x){}},
+  teamRevokeAsk:e=>{const k=S.workers[e.dataset.id];if(!k)return;popCard(`<div style="padding:16px 18px"><b style="font-size:17px">🚫 ${rt('¿Quitarle el acceso a ','Remove access for ')+esc(k.name)}?</b><p class="small" style="margin:8px 0 0">${rt('Su link deja de abrir al instante. Lo que ya agregó a la bitácora se queda en tus trabajos.','Their link stops opening right away. What they already added to the log stays in your jobs.')}</p><div class="btns" style="margin-top:12px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn bad" data-act="teamRevokeDo" data-id="${k.id}">${rt('Quitar acceso','Remove access')}</button></div></div>`)},
+  teamRevokeDo:e=>teamRevoke(e.dataset.id),
+  jobTeamAsk:e=>{const jid=e.dataset.id,j=S.jobs[jid];if(!j)return;const ks=Object.values(S.workers||{}).filter(k=>k.team).sort((a,b)=>a.name.localeCompare(b.name));const ref=j.ref&&j.ref.workerId;
+    popCard(`<div style="padding:16px 18px 6px"><b style="font-size:17px">👥 ${rt('¿Quién ve este trabajo?','Who sees this job?')}</b><p class="small" style="margin:6px 0 0">${rt('Ven el precio vendido y la bitácora. Nunca tus costos ni tu ganancia.','They see the sale price and the log. Never your costs or your profit.')}</p></div>
+     ${ks.map(k=>{const on=k.id===ref||(j.team||[]).includes(k.id);return `<button class="mi" data-act="jobTeamToggle" data-id="${jid}" data-k="${k.id}" ${k.id===ref?'disabled':''}>${on?'✅':'⬜'} ${wkIco(k)} ${esc(k.name)}${k.id===ref?` <span class="small">(${rt('trajo al cliente','brought the client')})</span>`:''}</button>`}).join('')}
+     <button class="mi" data-act="closeMore">OK</button>`)},
+  jobTeamToggle:e=>{const j=S.jobs[e.dataset.id],kid=e.dataset.k;if(!j||!S.workers[kid])return;j.team=j.team||[];const i=j.team.indexOf(kid);if(i>=0)j.team.splice(i,1);else j.team.push(kid);j.updatedAt=Date.now();commit();
+    teamOffer(S.workers[kid],true).catch(()=>{});redrawSheet();setTimeout(()=>A.jobTeamAsk({dataset:{id:j.id}}),30)},
+  tlUndo:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const x=(j.log||[]).find(y=>y.id===e.dataset.e);if(!x||x.undone||x.kind!=='edit')return;(x.ch||[]).forEach(c=>teamSet(j,c[0],c[1]));x.undone=true;j.updatedAt=Date.now();commit();const k=S.workers[x.by];if(k)teamOffer(k).catch(()=>{});redrawSheet();toast(rt('Cambio deshecho','Change undone'))},
+  tlSet:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const x=(j.log||[]).find(y=>y.id===e.dataset.e);if(!x)return;x.st=e.dataset.v==='ok'?'ok':'no';j.updatedAt=Date.now();commit();const k=S.workers[x.by];if(k)teamOffer(k).catch(()=>{});redrawSheet()},
+  tlToInv:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const x=(j.log||[]).find(y=>y.id===e.dataset.e);if(!x||x.inv)return;const d=Object.values(S.docs).filter(d=>d.jobId===j.id&&d.kind!=='estimate'&&!d.void&&calc(d).balance>0.005).sort(byNumDesc)[0];if(!d)return;
+    d.items=d.items||[];d.items.push({desc:x.text||rt('Cambio / extra','Change / extra'),qty:1,rate:x.amt});d.updatedAt=Date.now();x.inv=d.number;j.updatedAt=Date.now();commit();redrawSheet();toast(rt('Agregado a la factura #','Added to invoice #')+d.number+'. '+rt('Mándala otra vez para que el cliente vea el nuevo total.','Send it again so the client sees the new total.'))},
+  jobRefAsk:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const ks=Object.values(S.workers||{}).sort((a,b)=>a.name.localeCompare(b.name)),r=j.ref||{};const pct=r.pct!=null?r.pct:(S.profile.lastRefPct||40);
+    popCard(`<div style="padding:16px 18px"><b style="font-size:17px">🤝 ${rt('¿Quién trajo este cliente?','Who brought this client?')}</b>
+     <p class="small" style="margin:6px 0 0">${rt('Le toca un porcentaje de la ganancia real: lo que cobras menos subs, basura, gasolina y todos los gastos del trabajo.','They get a share of the real profit: what you bill minus subs, dump, fuel and every cost of the job.')}</p>
+     <div class="field" style="margin-top:12px"><label for="rf-k">${rt('Persona de tu equipo','Person on your team')}</label><select class="in" id="rf-k"><option value="">— ${rt('elige','choose')} —</option>${ks.map(k=>`<option value="${k.id}" ${k.id===r.workerId?'selected':''}>${wkIco(k)} ${esc(k.name)}</option>`).join('')}<option value="_new">+ ${rt('Otra persona (vendedor, supervisor…)','Someone else (sales, supervisor…)')}</option></select></div>
+     <div class="field" id="rf-nw" hidden><label for="rf-n">${rt('Nombre','Name')}</label><input class="in" id="rf-n" maxlength="80"></div>
+     <div class="field"><label for="rf-p">${rt('Porcentaje de la ganancia','Share of the profit')}</label><div style="display:flex;gap:8px;align-items:center">${[30,40,50].map(v=>`<button type="button" class="chip" style="flex:1" onclick="document.getElementById('rf-p').value=${v}">${v}%</button>`).join('')}<input class="in num" id="rf-p" type="number" min="0" max="100" step="1" inputmode="numeric" value="${esc(pct)}" style="width:84px"></div></div>
+     <button class="btn primary" data-act="jobRefSave" data-id="${j.id}">${t('save')}</button>${j.ref?`<button class="btn bad" style="margin-top:8px" data-act="jobRefDel" data-id="${j.id}">${rt('Quitar','Remove')}</button>`:''}</div>`);
+    const sel=document.getElementById('rf-k');sel.addEventListener('change',()=>{document.getElementById('rf-nw').hidden=sel.value!=='_new';if(sel.value==='_new')document.getElementById('rf-n').focus()})},
+  jobRefSave:e=>{const j=S.jobs[e.dataset.id];if(!j)return;let kid=$('#rf-k').value;const pct=Math.round(Math.min(100,Math.max(0,+$('#rf-p').value||0)));
+    if(kid==='_new'){const n=($('#rf-n').value||'').trim().slice(0,80);if(!n){toast(rt('Escribe el nombre','Type the name'));setTimeout(()=>A.jobRefAsk({dataset:{id:j.id}}),40);return}
+      let k=Object.values(S.workers).find(x=>x.name.toLowerCase()===n.toLowerCase());if(!k){k={id:uid(),name:n,phone:'',payout:null,type:'rep',updatedAt:Date.now()};S.workers[k.id]=k}kid=k.id}
+    if(!kid||!S.workers[kid]){toast(rt('Elige a la persona','Choose the person'));setTimeout(()=>A.jobRefAsk({dataset:{id:j.id}}),40);return}
+    const f0=jobFileData(j.id);if(f0.commW&&!f0.commW.paid&&f0.commW.workerId!==kid){f0.commW.workerId=kid;wpTouch(f0.commW)}
+    j.ref={workerId:kid,pct};j.updatedAt=Date.now();S.profile.lastRefPct=pct;commit();redrawSheet();toast(rt('Guardado','Saved'))},
+  jobRefDel:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const f=jobFileData(j.id);if(f.commW&&!f.commW.paid)delete S.wpays[f.commW.id];delete j.ref;j.updatedAt=Date.now();commit();redrawSheet()},
+  jobRefPay:e=>{const jid=e.dataset.id,j=S.jobs[jid];const f=jobFileData(jid);if(!j||!f.ref||f.commW||!(f.comm>0))return;
+    const n={id:uid(),kind:'comm',num:+S.profile.nextWp||1001,date:todayISO(),workerId:f.ref.workerId,jobId:jid,addr:j.address||'',items:[{desc:rt('Comisión ','Commission ')+f.pct+'% · '+j.name,qty:1,unit:'',rate:f.comm}],extras:[],note:rt('Por traer al cliente ','For bringing the client ')+clientName(j.clientId)+'. '+rt('Ganancia del trabajo ','Job profit ')+money(f.base)+' × '+f.pct+'%.'};
+    S.profile.nextWp=n.num+1;wpTouch(n);S.wpays[n.id]=n;commit();showSheet(wpDetail(n.id))},
+  jobFile:e=>{const jid=e.dataset.id;if(!S.jobs[jid])return;showSheet(jobFile(jid));teamForJob(jid).forEach(k=>teamPullJob(k,S.jobs[jid]).then(n=>{if(n)redrawSheet()}))},
   jobAddWorker:e=>{const j=S.jobs[e.dataset.id];if(!j)return;showSheet(wpEditor({id:uid(),date:todayISO(),workerId:'',wname:'',wphone:'',jobId:j.id,addr:j.address||'',items:[{desc:'',qty:1,unit:'',rate:''}],extras:[],note:'',_new:true}))},
   jobAddExpense:e=>{const j=S.jobs[e.dataset.id];if(!j)return;showSheet(expenseEditor({id:uid(),date:todayISO(),vendor:'',category:'materials',amount:'',jobId:j.id,note:'',_new:true}))},
   jobNewInvoice:e=>{const j=S.jobs[e.dataset.id];if(!j)return;const d=newDoc('invoice');d.clientId=j.clientId||'';d.jobId=j.id;openEditor(d)},
@@ -2837,9 +2985,9 @@ function wpPayTarget(w){const wk=S.workers[w.workerId]||{};return (w.reply&&w.re
 function wpSheet(){return{live:true,render(){
   const list=wpList(),yr=todayISO().slice(0,4);
   const owe=list.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0),paidYr=list.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0);
-  const people=Object.values(S.workers||{}).map(k=>{const ws=list.filter(w=>w.workerId===k.id);return {k,n:ws.length,owe:r2(ws.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0)),yr:r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0))}}).filter(x=>x.n).sort((a,b)=>b.owe-a.owe||a.k.name.localeCompare(b.k.name));
+  const people=Object.values(S.workers||{}).map(k=>{const ws=list.filter(w=>w.workerId===k.id);return {k,n:ws.length,owe:r2(ws.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0)),yr:r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0))}}).filter(x=>x.n||Object.values(S.jobs).some(j=>j.ref&&j.ref.workerId===x.k.id)).sort((a,b)=>b.owe-a.owe||a.k.name.localeCompare(b.k.name));
   return sheetHead(rt('👷 Pagos a trabajadores','👷 Worker payments'),{right:`<button class="textbtn" data-act="newWpay">+</button>`})+`<div class="wrap sheet-b">
-  ${people.length?`<div class="gl" style="margin:14px 0 8px">${rt('Trabajadores','Workers')}</div><div class="qps">${people.map(x=>`<button class="qp" data-act="wkFile" data-id="${x.k.id}"><b>${wkType(x.k)==='sub'?'🏗️':'👷'} ${esc(x.k.name)}</b><span class="num ${x.owe>0.005?'red':''}">${x.owe>0.005?rt('Debes ','Owe ')+money(x.owe):'✓ '+money(x.yr)}</span></button>`).join('')}</div>`:''}
+  ${people.length?`<div class="gl" style="margin:14px 0 8px">${rt('Trabajadores','Workers')}</div><div class="qps">${people.map(x=>`<button class="qp" data-act="wkFile" data-id="${x.k.id}"><b>${wkIco(x.k)} ${esc(x.k.name)}</b><span class="num ${x.owe>0.005?'red':''}">${x.owe>0.005?rt('Debes ','Owe ')+money(x.owe):'✓ '+money(x.yr)}</span></button>`).join('')}</div>`:''}
   <div class="cards" style="margin-top:14px"><div class="card"><span class="lbl">${rt('Por pagar','To pay')}</span><span class="val num ${owe>0?'red':''}">${money(owe)}</span></div><div class="card"><span class="lbl">${rt('Pagado en ','Paid in ')+yr}</span><span class="val num">${money(paidYr)}</span></div></div>
   ${list.length?`<div class="list" style="margin-top:14px">${list.map(w=>{const c=wpCalc(w),j=wpJob(w),s=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}${j?' · '+esc(j.name):w.addr?' · '+esc(w.addr):''}</div><div style="margin-top:4px">${wpBadge(s)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`}).join('')}</div>
   <button class="btn" style="margin-top:14px" data-act="wpYear">📊 ${rt('Total por trabajador (para el 1099)','Totals per worker (for the 1099)')}</button>`
@@ -2851,12 +2999,12 @@ function wpSheet(){return{live:true,render(){
 let WE=null;
 function wpEditor(w){
   WE=JSON.parse(JSON.stringify(w||{id:uid(),date:todayISO(),workerId:'',wname:'',wphone:'',jobId:'',addr:'',items:[{desc:'',qty:1,unit:'',rate:''}],extras:[],note:'',_new:true}));
-  {const wk=S.workers[WE.workerId];if(wk){WE.wname=wk.name;WE.wphone=WE.wphone||wk.phone||'';WE.wtype=wkType(wk)}}if(!WE.wtype)WE.wtype=S.profile.lastWkType==='worker'?'worker':'sub';
+  {const wk=S.workers[WE.workerId];if(wk){WE.wname=wk.name;WE.wphone=WE.wphone||wk.phone||'';WE.wtype=wkType(wk)}}if(!WE.wtype)WE.wtype=['worker','rep'].includes(S.profile.lastWkType)?S.profile.lastWkType:'sub';
   return{live:false,render(){
   const jobs=Object.values(S.jobs).sort((a,b)=>a.name.localeCompare(b.name)),wks=Object.values(S.workers||{}).sort((a,b)=>a.name.localeCompare(b.name));
-  return sheetHead(WE._new?(WE.wtype==='sub'?rt('Pago a subcontratista','Pay a subcontractor'):rt('Pago a trabajador','Pay a worker')):'WP-'+WE.num,{close:true,right:`<button class="textbtn" data-act="wpSave">${t('save')}</button>`})+`<div class="wrap sheet-b"><div style="margin-top:14px"></div>
-  <div class="seg" role="tablist" style="margin-bottom:10px"><button type="button" class="${WE.wtype==='sub'?'on':''}" data-act="wpType" data-v="sub" aria-pressed="${WE.wtype==='sub'}">🏗️ ${rt('Subcontratista','Subcontractor')}</button><button type="button" class="${WE.wtype==='worker'?'on':''}" data-act="wpType" data-v="worker" aria-pressed="${WE.wtype==='worker'}">👷 ${rt('Trabajador','Worker')}</button></div>
-  <div class="field"><button type="button" class="in cpick" id="wp-n" data-act="wpPickWorker" aria-haspopup="dialog">${ic('search')}<span${WE.wname?'':' class="ph"'}>${WE.wname?esc(WE.wname):WE.wtype==='sub'?rt('Buscar subcontratista…','Search subcontractor…'):rt('Buscar trabajador…','Search worker…')}</span></button></div>
+  return sheetHead(WE._new?(WE.wtype==='sub'?rt('Pago a subcontratista','Pay a subcontractor'):WE.wtype==='rep'?rt('Pago a vendedor','Pay a salesperson'):rt('Pago a trabajador','Pay a worker')):'WP-'+WE.num,{close:true,right:`<button class="textbtn" data-act="wpSave">${t('save')}</button>`})+`<div class="wrap sheet-b"><div style="margin-top:14px"></div>
+  <div class="seg" role="tablist" style="margin-bottom:10px"><button type="button" class="${WE.wtype==='sub'?'on':''}" data-act="wpType" data-v="sub" aria-pressed="${WE.wtype==='sub'}">🏗️ ${rt('Subcontratista','Subcontractor')}</button><button type="button" class="${WE.wtype==='worker'?'on':''}" data-act="wpType" data-v="worker" aria-pressed="${WE.wtype==='worker'}">👷 ${rt('Trabajador','Worker')}</button><button type="button" class="${WE.wtype==='rep'?'on':''}" data-act="wpType" data-v="rep" aria-pressed="${WE.wtype==='rep'}">🤝 ${rt('Vendedor','Sales')}</button></div>
+  <div class="field"><button type="button" class="in cpick" id="wp-n" data-act="wpPickWorker" aria-haspopup="dialog">${ic('search')}<span${WE.wname?'':' class="ph"'}>${WE.wname?esc(WE.wname):WE.wtype==='sub'?rt('Buscar subcontratista…','Search subcontractor…'):WE.wtype==='rep'?rt('Buscar vendedor…','Search salesperson…'):rt('Buscar trabajador…','Search worker…')}</span></button></div>
   <div class="grid2"><div class="field"><label for="wp-ph">${rt('Teléfono (opcional)','Phone (optional)')}</label><input class="in" id="wp-ph" type="tel" value="${esc(WE.wphone)}"></div>
   <div class="field"><label for="wp-d">${t('date')}</label><input class="in" id="wp-d" type="date" value="${esc(WE.date)}"></div></div>
   <div class="field"><label for="wp-j">${t('job')}</label><select class="in" id="wp-j"><option value="">${t('noJob')}</option>${jobs.map(j=>`<option value="${j.id}" ${j.id===WE.jobId?'selected':''}>${esc(j.name)} — ${esc(clientName(j.clientId))}</option>`).join('')}</select></div>
@@ -2872,16 +3020,18 @@ function wpGrab(){if(!WE)return;WE.wphone=$('#wp-ph').value.trim();WE.date=$('#w
   document.querySelectorAll('[data-wl]').forEach(x=>{const i=WE.items[+x.dataset.i];if(i)i[x.dataset.wl]=x.value})}
 
 /* search subs or workers (never mixed) */
-const wkType=k=>k&&k.type==='worker'?'worker':'sub';
+const wkType=k=>k&&(k.type==='worker'||k.type==='rep')?k.type:'sub';
+const wkIco=k=>({sub:'🏗️',worker:'👷',rep:'🤝'})[wkType(k)];
+const wkTypeName=v=>v==='rep'?rt('Vendedor','Sales'):v==='worker'?rt('Trabajador','Worker'):rt('Subcontratista','Subcontractor');
 function wkRows(q){const nq=cpNorm(q).trim(),dq=String(q||'').replace(/\D/g,'');const all=Object.values(S.workers||{}).filter(k=>wkType(k)===WE.wtype);
   const last={};Object.values(S.wpays||{}).forEach(w=>{if(!last[w.workerId]||w.date>last[w.workerId])last[w.workerId]=w.date});
   const row=k=>{const owe=Object.values(S.wpays||{}).filter(w=>w.workerId===k.id&&!w.paid).reduce((s,w)=>s+wpCalc(w).total,0);return `<button class="mi cpr${k.id===WE.workerId?' on':''}" data-act="wpPickSet" data-id="${k.id}"><b>${esc(k.name)}</b><small>${esc([k.contact?'👤 '+k.contact:'',k.phone?fmtPhone(k.phone):'',k.payout?wpmName(k.payout.m):'',owe>0.005?rt('Le debes ','You owe ')+money(owe):''].filter(Boolean).join(' · '))}</small></button>`};
   let list;if(!nq)list=all.sort((a,b)=>String(last[b.id]||'').localeCompare(String(last[a.id]||''))||a.name.localeCompare(b.name));
   else list=all.filter(k=>cpNorm(k.name).includes(nq)||cpNorm(k.contact).includes(nq)||(dq.length>=3&&String(k.phone||'').replace(/\D/g,'').includes(dq))).sort((a,b)=>(cpNorm(a.name).startsWith(nq)?0:1)-(cpNorm(b.name).startsWith(nq)?0:1)||a.name.localeCompare(b.name));
-  const add=`<button class="mi" data-act="wpPickNew" style="color:var(--accent);font-weight:700">+ ${WE.wtype==='sub'?rt('Agregar subcontratista','Add subcontractor'):rt('Agregar trabajador','Add worker')}${nq?` «${esc(String(q).trim().slice(0,60))}»`:''}</button>`;
-  return (nq?'':add)+(list.length?list.map(row).join(''):`<p class="small" style="padding:10px 18px;margin:0">${nq?rt('No encontré a nadie con ese nombre.','Nobody with that name.'):WE.wtype==='sub'?rt('Todavía no tienes subcontratistas.','No subcontractors yet.'):rt('Todavía no tienes trabajadores.','No workers yet.')}</p>`)+(nq?add:'')}
+  const add=`<button class="mi" data-act="wpPickNew" style="color:var(--accent);font-weight:700">+ ${WE.wtype==='sub'?rt('Agregar subcontratista','Add subcontractor'):WE.wtype==='rep'?rt('Agregar vendedor','Add salesperson'):rt('Agregar trabajador','Add worker')}${nq?` «${esc(String(q).trim().slice(0,60))}»`:''}</button>`;
+  return (nq?'':add)+(list.length?list.map(row).join(''):`<p class="small" style="padding:10px 18px;margin:0">${nq?rt('No encontré a nadie con ese nombre.','Nobody with that name.'):WE.wtype==='sub'?rt('Todavía no tienes subcontratistas.','No subcontractors yet.'):WE.wtype==='rep'?rt('Todavía no tienes vendedores.','No salespeople yet.'):rt('Todavía no tienes trabajadores.','No workers yet.')}</p>`)+(nq?add:'')}
 function pickWorkerPop(){if(!WE)return;wpGrab();
-  popCard(`<div class="cpbox"><div class="cps">${ic('search')}<input id="wkq" type="search" class="in" placeholder="${WE.wtype==='sub'?rt('Nombre del subcontratista','Subcontractor name'):rt('Nombre del trabajador','Worker name')}" autocomplete="off" enterkeyhint="search"></div><div id="cpl">${wkRows('')}</div></div>`);
+  popCard(`<div class="cpbox"><div class="cps">${ic('search')}<input id="wkq" type="search" class="in" placeholder="${WE.wtype==='sub'?rt('Nombre del subcontratista','Subcontractor name'):WE.wtype==='rep'?rt('Nombre del vendedor','Salesperson name'):rt('Nombre del trabajador','Worker name')}" autocomplete="off" enterkeyhint="search"></div><div id="cpl">${wkRows('')}</div></div>`);
   const w=document.getElementById('morePop');w.classList.add('cptop');const q=document.getElementById('wkq'),l=document.getElementById('cpl');
   q.addEventListener('input',()=>{l.innerHTML=wkRows(q.value);l.scrollTop=0});
   q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const f=l.querySelector('[data-act=wpPickSet]')||l.querySelector('[data-act=wpPickNew]');if(f)f.click()}});
@@ -3015,11 +3165,11 @@ Object.assign(A,{
   newWpay:()=>showSheet(wpEditor()),
   wpEdit:e=>{const w=S.wpays[e.dataset.id];if(w&&!w.paid)showSheet(wpEditor(w))},
   wpView:e=>{showSheet(wpDetail(e.dataset.id));wpPull(S.wpays[e.dataset.id])},
-  wpType:e=>{if(!WE)return;wpGrab();const v=e.dataset.v==='worker'?'worker':'sub';if(v!==WE.wtype){WE.wtype=v;const k=S.workers[WE.workerId];if(k&&wkType(k)!==v){WE.workerId='';WE.wname='';WE.wphone=''}}redrawSheet()},
+  wpType:e=>{if(!WE)return;wpGrab();const v=['worker','rep'].includes(e.dataset.v)?e.dataset.v:'sub';if(v!==WE.wtype){WE.wtype=v;const k=S.workers[WE.workerId];if(k&&wkType(k)!==v){WE.workerId='';WE.wname='';WE.wphone=''}}redrawSheet()},
   wpPickWorker:()=>pickWorkerPop(),
   wpPickSet:e=>{const k=S.workers[e.dataset.id];if(!k||!WE)return;WE.workerId=k.id;WE.wname=k.name;WE.wphone=k.phone||'';redrawSheet()},
   wpPickNew:()=>{if(!WE)return;const q=((document.getElementById('wkq')||{}).value||'').trim().slice(0,80);
-    setTimeout(()=>{popCard(`<div style="padding:16px 18px"><b style="font-size:17px">+ ${WE.wtype==='sub'?rt('Nuevo subcontratista','New subcontractor'):rt('Nuevo trabajador','New worker')}</b>
+    setTimeout(()=>{popCard(`<div style="padding:16px 18px"><b style="font-size:17px">+ ${WE.wtype==='sub'?rt('Nuevo subcontratista','New subcontractor'):WE.wtype==='rep'?rt('Nuevo vendedor','New salesperson'):rt('Nuevo trabajador','New worker')}</b>
       <div class="field" style="margin-top:12px"><label for="nw-n">${WE.wtype==='sub'?rt('Nombre o compañía','Name or company'):rt('Nombre','Name')}</label><input class="in" id="nw-n" maxlength="80" value="${esc(q)}"></div>
       ${WE.wtype==='sub'?`<div class="field"><label for="nw-c">${rt('Persona de contacto (opcional)','Contact person (optional)')}</label><input class="in" id="nw-c" maxlength="80"></div>`:''}
       <div class="field"><label for="nw-p">${rt('Teléfono (opcional)','Phone (optional)')}</label><input class="in" id="nw-p" type="tel" maxlength="30"></div>
@@ -3030,7 +3180,7 @@ Object.assign(A,{
     WE.workerId=k.id;WE.wname=k.name;WE.wphone=k.phone||'';redrawSheet()},
   wpAddLine:()=>{wpGrab();WE.items.push({desc:'',qty:1,unit:'',rate:''});redrawSheet()},
   wpDelLine:e=>{wpGrab();WE.items.splice(+e.dataset.i,1);if(!WE.items.length)WE.items.push({desc:'',qty:1,unit:'',rate:''});redrawSheet()},
-  wpSave:()=>{wpGrab();if(!WE.wname){toast(WE.wtype==='sub'?rt('Elige o agrega el subcontratista','Choose or add the subcontractor'):rt('Elige o agrega el trabajador','Choose or add the worker'));pickWorkerPop();return}
+  wpSave:()=>{wpGrab();if(!WE.wname){toast(rt('Elige o agrega a la persona','Choose or add the person'));pickWorkerPop();return}
     WE.items=WE.items.filter(i=>String(i.desc).trim()||+i.rate).map(i=>({desc:String(i.desc).trim().slice(0,140),qty:+i.qty||1,unit:String(i.unit||'').trim().slice(0,12),rate:r2(+i.rate||0)}));
     if(!WE.items.length||!(wpCalc(WE).total>0)){toast(rt('Agrega al menos una línea con precio','Add at least one line with a price'));WE.items=WE.items.length?WE.items:[{desc:'',qty:1,unit:'',rate:''}];return}
     let wk=(WE.workerId&&S.workers[WE.workerId]&&S.workers[WE.workerId].name.toLowerCase()===WE.wname.toLowerCase()?S.workers[WE.workerId]:null)||Object.values(S.workers).find(k=>k.name.toLowerCase()===WE.wname.toLowerCase()&&wkType(k)===WE.wtype);

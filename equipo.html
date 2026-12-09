@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://pjeyenlxwfiktxdnvprq.supabase.co; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Mis trabajos</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#f4f5f7;--line:#e3e6eb;--muted:#5f6673;--ink:#111418;--blue:#1d5cff;--ok:#127a4c;--warn:#8a5a00}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;line-height:1.45}
+.wrap{max-width:560px;margin:0 auto;padding:14px 16px 60px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;margin-bottom:12px}
+.head{display:flex;gap:12px;align-items:center}
+.av{width:48px;height:48px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;font-size:18px;flex:none}
+h1{font-size:17px;margin:0}.small{color:var(--muted);font-size:13.5px}
+.live{font-size:12.5px;font-weight:600;color:var(--ok);display:flex;align-items:center;gap:6px;margin-top:2px}.live:before{content:'';width:8px;height:8px;border-radius:50%;background:#1fbf6a}.live.off{color:var(--muted);font-weight:500}.live.off:before{background:#b8bec8}
+.job{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;cursor:pointer}
+.job b{display:block;font-size:16px}.row{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12.5px;font-weight:700;background:#e8efff;color:var(--blue);margin-top:6px}
+.pill.ok{background:#eafaf2;color:var(--ok)}.pill.wait{background:#fff8e8;color:var(--warn)}
+.h2{font-weight:700;font-size:15px;margin:0 0 8px}
+.li{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid #eef0f3;font-size:14.5px}.li:last-child{border-bottom:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tot{display:flex;justify-content:space-between;font-weight:800;font-size:17px;border-top:1px solid var(--line);margin-top:6px;padding-top:10px}
+.back{background:none;border:0;color:var(--blue);font:inherit;font-weight:700;padding:4px 0 12px;cursor:pointer}
+.tabs{display:flex;gap:6px;margin-bottom:10px}.tabs button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 6px;font:inherit;font-size:14px;color:var(--ink)}
+.tabs button[aria-pressed="true"]{border:2px solid var(--blue);background:#e8efff;color:var(--blue);font-weight:700}
+.in{width:100%;min-height:48px;border-radius:12px;border:1px solid #d5d9e0;background:#fff;color:var(--ink);font:inherit;padding:10px 12px;margin-bottom:10px}
+textarea.in{min-height:80px;resize:vertical}
+.btn{width:100%;min-height:52px;border:0;border-radius:999px;background:var(--blue);color:#fff;font-size:17px;font-weight:700;cursor:pointer}.btn:disabled{opacity:.55}
+.btn2{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:700;text-decoration:none;margin-top:8px;font:inherit;font-weight:700}
+.entry{border-top:1px solid #eef0f3;padding:10px 0}.entry:first-child{border-top:0}
+.entry img{display:block;max-width:100%;border-radius:12px;margin-top:6px}
+.tag{display:inline-block;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 6px;margin-left:6px}
+.tag.new{background:#fff3d6;color:var(--warn)}.tag.ok{background:#eafaf2;color:var(--ok)}.tag.no{background:#fdecec;color:#b42318}
+.msg{color:#b42318;font-size:13px;min-height:1em;margin:6px 0 0;text-align:center}
+.lock{background:#f0f4ff;border:1px solid #cfdcff;color:#2a3f73;border-radius:12px;padding:10px 12px;font-size:13px;margin-top:10px}
+.foot{color:var(--muted);font-size:12px;text-align:center;margin-top:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="config.js"></script>
+<script src="lib-e2e.js"></script>
+<script>
+/* Team page: one link per person on the team. They see only their own jobs (sale price, their commission)
+   and can ADD notes, photos and changes. They can never edit or delete: every entry goes to a new place in the cloud
+   that can be written only once. The owner turns the link off with one tap.
+   Everything is encrypted with the key in the link. */
+(function(){
+  var m=/^t=([0-9a-f]{32})&k=([A-Za-z0-9_-]{43})(?:&j=[A-Za-z0-9_-]{1,40})?$/.exec(location.hash.slice(1)),raw=m?'t='+m[1]+'&k='+m[2]:'';
+  var es=(navigator.language||'es').toLowerCase().indexOf('es')===0;
+  try{if(m){var v=localStorage.getItem('obrero-tl-'+m[1]);if(v==='es'||v==='en')es=v==='es'}}catch(e){}
+  function R(a,b){return es?a:b}
+  var app=document.getElementById('app'),CFG=window.OBRERO_CONFIG||{},EK=E2E.fromHash('k'),O=null,cur='USD';
+  function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+  function clean(s,n){return String(s==null?'':s).replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g,' ').trim().slice(0,n)}
+  function H(x){return /^[0-9a-f]{32}$/.test(x||'')}
+  function fail(t){app.textContent='';var c=el('div','card');c.appendChild(el('b',null,R('Mis trabajos','My jobs')));c.appendChild(el('p','small',t||R('Este enlace no es válido o está incompleto.','This link is not valid or is incomplete.')));app.appendChild(c)}
+  function rpc(fn,args){return fetch(CFG.supabaseUrl+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+CFG.supabaseAnonKey},body:JSON.stringify(args)}).then(function(r){if(!r.ok)return r.text().then(function(t){throw new Error(t||('http '+r.status))});return r.status===204?null:r.json()})}
+  function sha32(str){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(str)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('').slice(0,32)})}
+  function money(v){try{return new Intl.NumberFormat(cur==='USD'?'en-US':es?'es-MX':'en-US',{style:'currency',currency:cur}).format(+v||0)}catch(e){return cur+' '+(+v||0).toFixed(2)}}
+  function when(iso){try{return new Date(iso).toLocaleString(es?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}catch(e){return ''}}
+  if(!m||!EK||!CFG.supabaseUrl||!window.crypto||!crypto.subtle){fail();return}
+  app.textContent=R('Cargando…','Loading…');
+  rpc('sign_doc',{p_tok:m[1]}).then(function(rows){var r=rows&&rows[0];return r?E2E.decText(EK,r.doc):null}).then(function(t){var o=t?JSON.parse(t):null;
+    if(o&&o.revoked){fail(R('Este acceso ya no está activo. Si crees que es un error, habla con quien te lo mandó.','This access is no longer active. If you think it is a mistake, talk to whoever sent it.'));return}
+    if(!o||o.v!==1||o.tm!==1||!H(o.seed)||!Array.isArray(o.jobs)){fail();return}
+    if((o.l==='es'||o.l==='en')&&(o.l==='es')!==es){try{localStorage.setItem('obrero-tl-'+m[1],o.l);location.reload();return}catch(e){}}
+    O=o;cur=/^[A-Z]{3}$/.test(o.cur)?o.cur:'USD';document.documentElement.lang=es?'es':'en';document.title=R('Mis trabajos','My jobs')+' · '+clean(o.s,60);
+    window.addEventListener('hashchange',route);route()}).catch(function(){fail(R('No pude cargar. Revisa tu internet y abre el link otra vez.','Could not load. Check your internet and open the link again.'))});
+
+  function route(){var j=/&j=([A-Za-z0-9_-]{1,40})$/.exec(location.hash);var job=j&&O.jobs.find(function(x){return x.id===j[1]});app.textContent='';window.scrollTo(0,0);if(/&j=new$/.test(location.hash))newView();else if(job)jobView(job);else listView()}
+  function header(){var c=el('div','card head');var co=clean(O.s,80);c.appendChild(el('div','av',(co||'?').split(/\s+/).slice(0,2).map(function(w){return w.charAt(0)}).join('').toUpperCase()));
+    var t=el('div');t.appendChild(el('h1',null,co||R('Tu compañía','Your company')));t.appendChild(el('div','small',R('Hola ','Hi ')+clean(O.n,60).split(/\s+/)[0]+' · '+R('tus trabajos','your jobs')));
+    if(H(O.ps)){var pr=el('div','live');pr.hidden=true;t.appendChild(pr);rpc('sign_doc',{p_tok:O.ps}).then(function(rows){var d=null;try{d=rows&&rows[0]?JSON.parse(rows[0].doc):null}catch(e){}if(!d||d.v!==1||d.off||!(+d.at>0))return;var ago=Date.now()-(+d.at);pr.hidden=false;if(d.on&&ago<150000)pr.textContent=R('En línea ahora','Online now');else{pr.className='live off';var mm=Math.round(ago/60000),hh=Math.round(ago/36e5),dd=Math.round(ago/864e5);if(dd>14){pr.hidden=true;return}pr.textContent=R('Activo hace ','Active ')+(mm<60?mm+R(' min',' min ago'):hh<24?hh+R(' h',' h ago'):dd+R(' d',' d ago'))}}).catch(function(){})}
+    c.appendChild(t);app.appendChild(c)}
+  function foot(){app.appendChild(el('p','foot','Invoice Free del Obrero · '+R('Solo ves tus trabajos. Puedes agregar y editar, pero nada se borra: queda el historial.','You only see your jobs. You can add and edit, but nothing is deleted: the history stays.')))}
+
+  function sent(){try{return JSON.parse(localStorage.getItem('obrero-tl-new-'+m[1])||'[]')}catch(e){return []}}
+  function listView(){header();
+    var nb=el('button','btn','+ '+R('Cliente nuevo','New client'));nb.style.marginBottom='12px';nb.onclick=function(){location.hash=raw+'&j=new'};app.appendChild(nb);
+    var pend=sent().filter(function(x){return !O.jobs.some(function(j){return j.c===x.c})});
+    if(pend.length){var pc=el('div','card');pc.appendChild(el('div','h2','⏳ '+R('Enviados, esperando','Sent, waiting')));pend.forEach(function(x){pc.appendChild(el('div','small',x.c+(x.j?' · '+x.j:'')+' · '+when(x.at)))});pc.appendChild(el('p','small',R('Aparecen aquí en cuanto '+(clean(O.s,60)||'el dueño')+' abra su app.','They show up here as soon as '+(clean(O.s,60)||'the owner')+' opens their app.')));app.appendChild(pc)}
+    if(!O.jobs.length){var e=el('div','card');e.appendChild(el('p','small',R('Todavía no tienes trabajos aquí.','No jobs here yet.')));app.appendChild(e)}
+    var tc=0;O.jobs.forEach(function(j){if(j.cm)tc+=+j.cm.a||0});
+    if(tc>0){var s=el('div','card');s.appendChild(el('div','small',R('Tus comisiones','Your commissions')));var b=el('div',null,money(tc));b.style.cssText='font-size:28px;font-weight:800';s.appendChild(b);app.appendChild(s)}
+    O.jobs.forEach(function(j){var bt=el('button','job');var r=el('div','row');var l=el('div');l.appendChild(el('b',null,clean(j.n,80)));l.appendChild(el('div','small',[clean(j.c,80),clean(j.ad,120)].filter(Boolean).join(' · ')));r.appendChild(l);r.appendChild(el('div','num',money(j.b)));bt.appendChild(r);
+      var owed=Math.max(0,(+j.b||0)-(+j.pd||0));bt.appendChild(el('span','pill '+(owed<0.005&&+j.b>0?'ok':'wait'),owed<0.005&&+j.b>0?R('✓ Cobrado','✓ Collected'):R('Cliente debe ','Client owes ')+money(owed)));
+      if(j.cm){var p=el('span','pill '+(j.cm.paid?'ok':''),(j.cm.paid?R('✓ Comisión pagada ','✓ Commission paid '):R('Tu comisión ','Your commission '))+money(j.cm.a));p.style.marginLeft='6px';bt.appendChild(p)}
+      bt.onclick=function(){location.hash=raw+'&j='+j.id};app.appendChild(bt)});
+    foot()}
+
+  function jobView(j){var bk=el('button','back','‹ '+R('Mis trabajos','My jobs'));bk.onclick=function(){location.hash=raw};app.appendChild(bk);
+    var c=el('div','card');c.appendChild(el('div','h2',clean(j.n,80)));c.appendChild(el('div','small',clean(j.c,80)));
+    var cl=j.cl||{};if(cl.ct||cl.ph||cl.em)c.appendChild(el('div','small',[cl.ct?'👤 '+clean(cl.ct,80):'',clean(cl.ph,30),clean(cl.em,120)].filter(Boolean).join(' · ')));
+    if(cl.ph){var tl=el('a','btn2','📞 '+R('Llamar','Call'));tl.href='tel:'+String(cl.ph).replace(/[^\d+]/g,'');c.appendChild(tl)}
+    var eb=el('button','btn2','✏️ '+R('Editar datos del cliente y del trabajo','Edit client and job details'));eb.type='button';c.appendChild(eb);
+    eb.onclick=function(){eb.hidden=true;var ec=editCard(j,function(data,done){logPut&&logPut(data).then(function(){done(true)},function(){done(false)})});c.parentNode.insertBefore(ec,c.nextSibling);ec.scrollIntoView({behavior:'smooth'})};
+    if(j.ad){var a=el('a','btn2','📍 '+clean(j.ad,140));a.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(clean(j.ad,140));a.target='_blank';a.rel='noopener';c.appendChild(a)}app.appendChild(c);
+    if((j.it||[]).length){var w=el('div','card');w.appendChild(el('div','h2',R('Lo vendido','What was sold')));j.it.slice(0,60).forEach(function(i){var li=el('div','li');li.appendChild(el('span',null,clean(i[0],140)+(+i[1]&&+i[1]!==1?' · '+i[1]+' '+clean(i[2],12):'')));li.appendChild(el('span','num',money(i[3])));w.appendChild(li)});
+      var t=el('div','tot');t.appendChild(el('span',null,'Total'));t.appendChild(el('span','num',money(j.b)));w.appendChild(t);
+      var owed=Math.max(0,(+j.b||0)-(+j.pd||0));w.appendChild(el('p','small',owed>0.005?R('El cliente debe ','Client owes ')+money(owed):R('✓ El cliente ya pagó','✓ The client has paid')));app.appendChild(w)}
+    if(j.cm){var k=el('div','card');k.appendChild(el('div','h2','🤝 '+R('Tu comisión','Your commission')));var big=el('div','num',money(j.cm.a));big.style.cssText='font-size:28px;font-weight:800';k.appendChild(big);
+      k.appendChild(el('p','small',j.cm.p+'% '+R('de la ganancia del trabajo, después de todos los gastos.','of the job profit, after every cost.')+' '+(j.cm.paid?R('✓ Ya te la pagaron.','✓ Already paid to you.'):R('Normalmente se paga cuando el cliente paga.','Usually paid once the client pays.'))));app.appendChild(k)}
+    log(j);foot()}
+
+  /* new client: goes to its own place in the cloud, written once; the owner's app turns it into a job marked as theirs */
+  function field(lbl,val,type,max){var w=el('div');w.appendChild(el('div','small',lbl));var i=el('input','in');i.type=type||'text';i.maxLength=max||120;i.value=val||'';w.appendChild(i);return {w:w,i:i}}
+  function newView(){var bk=el('button','back','‹ '+R('Mis trabajos','My jobs'));bk.onclick=function(){location.hash=raw};app.appendChild(bk);
+    var c=el('div','card');c.appendChild(el('div','h2','+ '+R('Cliente nuevo','New client')));c.appendChild(el('p','small',R('Queda marcado como tuyo, para tu comisión.','It is marked as yours, for your commission.')));
+    var f={c_nm:field(R('Nombre del cliente o compañía *','Client or company name *'),'','text',80),c_ct:field(R('Persona de contacto','Contact person'),'','text',80),c_ph:field(R('Teléfono','Phone'),'','tel',30),c_em:field('Email','','email',120),c_ad:field(R('Dirección','Address'),'','text',160),j_nm:field(R('Qué trabajo es (ej. Techo nuevo)','What job (e.g. New roof)'),'','text',80)};
+    Object.keys(f).forEach(function(k){c.appendChild(f[k].w)});
+    c.appendChild(el('div','small',R('Notas: qué quiere el cliente, medidas, cuándo','Notes: what the client wants, sizes, when')));var nt=el('textarea','in');nt.maxLength=1000;c.appendChild(nt);
+    var pr=field(R('Precio estimado (opcional)','Estimated price (optional)'),'','number',12);pr.i.inputMode='decimal';c.appendChild(pr.w);
+    var go=el('button','btn',R('Enviar','Send'));var msg=el('p','msg');c.appendChild(go);c.appendChild(msg);app.appendChild(c);
+    go.onclick=function(){msg.textContent='';var d={v:1,at:new Date().toISOString(),by:clean(O.n,60),text:clean(nt.value,1000),amt:Math.max(0,Math.round((+pr.i.value||0)*100)/100)};Object.keys(f).forEach(function(k){d[k]=clean(f[k].i.value,160)});
+      if(!d.c_nm){msg.textContent=R('Escribe el nombre del cliente.','Type the client name.');f.c_nm.i.focus();return}
+      go.disabled=true;go.textContent=R('Enviando…','Sending…');
+      E2E.encText(EK,JSON.stringify(d)).then(function(enc){var tries=0;var i0=sent().length;function put(i){return sha32(O.seed+'|new|'+i).then(function(t){return rpc('sign_put',{p_tok:t,p_data:enc})}).catch(function(e){if(/already/.test(String(e))&&tries++<40)return put(i+1);throw e})}return put(i0)})
+        .then(function(){var l=sent();l.push({c:d.c_nm,j:d.j_nm,at:d.at});try{localStorage.setItem('obrero-tl-new-'+m[1],JSON.stringify(l.slice(-30)))}catch(e){}location.hash=raw})
+        .catch(function(){go.disabled=false;go.textContent=R('Enviar','Send');msg.textContent=R('No se pudo enviar. Revisa tu internet.','Could not send. Check your internet.')})}}
+  /* edit the client and job details: saved as a new entry in the log (never overwrites), the owner's app applies it and keeps before → after */
+  function editCard(j,after){var c=el('div','card');c.appendChild(el('div','h2','✏️ '+R('Editar datos','Edit details')));var cl=j.cl||{};
+    var f={c_nm:field(R('Nombre del cliente','Client name'),j.c,'text',80),c_ct:field(R('Persona de contacto','Contact person'),cl.ct,'text',80),c_ph:field(R('Teléfono','Phone'),cl.ph,'tel',30),c_em:field('Email',cl.em,'email',120),c_ad:field(R('Dirección del cliente','Client address'),cl.ad,'text',160),j_nm:field(R('Nombre del trabajo','Job name'),j.n,'text',80),j_ad:field(R('Dirección del trabajo','Job address'),j.ad,'text',160)};
+    var orig={c_nm:j.c,c_ct:cl.ct,c_ph:cl.ph,c_em:cl.em,c_ad:cl.ad,j_nm:j.n,j_ad:j.ad};Object.keys(f).forEach(function(k){c.appendChild(f[k].w)});
+    var go=el('button','btn',R('Guardar cambios','Save changes'));var msg=el('p','msg');c.appendChild(go);c.appendChild(msg);
+    go.onclick=function(){var ch={},n=0;Object.keys(f).forEach(function(k){var v=clean(f[k].i.value,160);if(v!==String(orig[k]||'')){ch[k]=v;n++}});
+      if(!n){msg.textContent=R('No cambiaste nada.','Nothing changed.');return}if('c_nm' in ch&&!ch.c_nm||'j_nm' in ch&&!ch.j_nm){msg.textContent=R('El nombre no puede quedar vacío.','The name cannot be empty.');return}
+      go.disabled=true;go.textContent=R('Guardando…','Saving…');after({v:1,kind:'edit',ch:ch,at:new Date().toISOString(),by:clean(O.n,60)},function(ok){if(ok){if('c_nm' in ch)j.c=ch.c_nm;if('j_nm' in ch)j.n=ch.j_nm;if('j_ad' in ch)j.ad=ch.j_ad;j.cl=j.cl||{};if('c_ct' in ch)j.cl.ct=ch.c_ct;if('c_ph' in ch)j.cl.ph=ch.c_ph;if('c_em' in ch)j.cl.em=ch.c_em;if('c_ad' in ch)j.cl.ad=ch.c_ad;route()}else{go.disabled=false;go.textContent=R('Guardar cambios','Save changes');msg.textContent=R('No se pudo guardar. Revisa tu internet.','Could not save. Check your internet.')}})};
+    return c}
+  /* the log: only what this person added. Each entry has its own place in the cloud that can be written only once. */
+  function slot(j,i){return sha32(O.seed+'|'+j.id+'|'+i)}
+  var logPut=null;
+  function log(j){var c=el('div','card');c.appendChild(el('div','h2','📋 '+R('Bitácora','Job log')));var list=el('div');list.appendChild(el('p','small',R('Cargando…','Loading…')));c.appendChild(list);
+    var form=el('div');form.style.marginTop='12px';c.appendChild(form);app.appendChild(c);
+    var entries=[],n=0;
+    function load(i){return slot(j,i).then(function(t){return rpc('sign_get',{p_tok:t})}).then(function(rows){var r=rows&&rows[0];if(!r)return;return E2E.decText(EK,r.data).then(function(x){try{var o=JSON.parse(x);if(o&&o.v===1)entries.push({o:o,i:i})}catch(e){}n=i+1;if(i<300)return load(i+1)})})}
+    load(0).then(draw).catch(draw);
+    logPut=function(data){return E2E.encText(EK,JSON.stringify(data)).then(function(enc){var tries=0;function put(i){return slot(j,i).then(function(t){return rpc('sign_put',{p_tok:t,p_data:enc})}).then(function(){return i},function(e){if(/already/.test(String(e))&&tries++<30)return put(i+1);throw e})}return put(n)}).then(function(i){entries.push({o:data,i:i});n=i+1})};
+    function draw(){list.textContent='';if(!entries.length)list.appendChild(el('p','small',R('Todavía no agregas nada. Lo que agregues aquí lo ve '+(clean(O.s,60)||'el dueño')+' y no se puede borrar.','Nothing added yet. What you add here is seen by '+(clean(O.s,60)||'the owner')+' and cannot be deleted.')));
+      entries.slice().reverse().forEach(function(e){var o=e.o,d=el('div','entry');var top=el('div','small',({note:'📝 '+R('Nota','Note'),photo:'📷 '+R('Foto','Photo'),change:'🔧 '+R('Cambio / extra','Change / extra'),edit:'✏️ '+R('Cambiaste datos','You changed details')})[o.kind]||'📝');top.appendChild(document.createTextNode(' · '+when(o.at)));
+        if(o.kind==='change'&&+o.amt>0){var st=(j.st||{})[e.i];top.appendChild(el('span','tag '+(st==='ok'?'ok':st==='no'?'no':'new'),st==='ok'?R('aprobado','approved'):st==='no'?R('no aprobado','declined'):R('por aprobar','to approve')))}
+        d.appendChild(top);if(o.kind==='edit'&&o.ch){var LB={c_nm:R('Cliente','Client'),c_ct:R('Contacto','Contact'),c_ph:R('Teléfono','Phone'),c_em:'Email',c_ad:R('Dirección del cliente','Client address'),j_nm:R('Trabajo','Job'),j_ad:R('Dirección del trabajo','Job address')};Object.keys(o.ch).forEach(function(k){if(LB[k])d.appendChild(el('div',null,LB[k]+': '+clean(o.ch[k],160)))})}if(o.text)d.appendChild(el('div',null,clean(o.text,1000)));if(o.kind==='change'&&+o.amt>0)d.appendChild(el('div','num',money(o.amt)));
+        if(o.img&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(o.img)){var im=el('img');im.src=o.img;im.alt='';im.loading='lazy';d.appendChild(im)}list.appendChild(d)});
+      drawForm()}
+    function drawForm(){form.textContent='';var kind='note';var tabs=el('div','tabs');var ta=el('textarea','in');ta.maxLength=1000;var amt=el('input','in');amt.type='number';amt.inputMode='decimal';amt.step='0.01';amt.min='0';amt.placeholder=R('Precio del cambio (opcional)','Price of the change (optional)');
+      var file=el('input');file.type='file';file.accept='image/*';file.setAttribute('capture','environment');file.style.display='none';var pick=el('button','btn2','📷 '+R('Tomar o elegir foto','Take or choose photo'));pick.type='button';pick.onclick=function(){file.click()};var prev=el('img');prev.hidden=true;prev.style.cssText='max-width:100%;border-radius:12px;margin:8px 0';var img='';
+      file.onchange=function(){var f=file.files&&file.files[0];if(!f)return;shrink(f).then(function(u){img=u;prev.src=u;prev.hidden=false}).catch(function(){msg.textContent=R('No pude leer la foto.','Could not read the photo.')})};
+      [['note','📝 '+R('Nota','Note')],['photo','📷 '+R('Foto','Photo')],['change','🔧 '+R('Cambio','Change')]].forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.setAttribute('aria-pressed',x[0]===kind?'true':'false');b.onclick=function(){kind=x[0];Array.prototype.forEach.call(tabs.children,function(y){y.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');upd()};tabs.appendChild(b)});
+      function upd(){ta.placeholder=kind==='change'?R('¿Qué cambió o qué trabajo extra hay que hacer?','What changed, or what extra work is needed?'):kind==='photo'?R('Descripción de la foto (opcional)','Photo description (optional)'):R('Escribe la nota','Write the note');amt.hidden=kind!=='change';pick.hidden=false}
+      var go=el('button','btn',R('Agregar','Add'));go.style.marginTop='10px';var msg=el('p','msg');
+      go.onclick=function(){msg.textContent='';var text=clean(ta.value,1000),a=Math.round((+amt.value||0)*100)/100;
+        if(kind==='photo'&&!img){msg.textContent=R('Primero toma o elige una foto.','Take or choose a photo first.');return}
+        if(!text&&!img){msg.textContent=R('Escribe algo primero.','Write something first.');return}
+        if(kind==='change'&&(a<0||a>1e7)){msg.textContent=R('Revisa el precio.','Check the price.');return}
+        go.disabled=true;go.textContent=R('Guardando…','Saving…');
+        var data={v:1,kind:kind,text:text,amt:kind==='change'?a:0,img:img||undefined,at:new Date().toISOString(),by:clean(O.n,60)};
+        E2E.encText(EK,JSON.stringify(data)).then(function(enc){if(enc.length>400000)throw new Error('big');var tries=0;
+          function put(i){return slot(j,i).then(function(t){return rpc('sign_put',{p_tok:t,p_data:enc})}).then(function(){return i},function(e){if(/already/.test(String(e))&&tries++<30)return put(i+1);throw e})}
+          return put(n)}).then(function(i){entries.push({o:data,i:i});n=i+1;draw()}).catch(function(e){go.disabled=false;go.textContent=R('Agregar','Add');msg.textContent=/big/.test(String(e))?R('La foto es muy grande.','The photo is too big.'):/many|Too many/i.test(String(e))?R('Muchos envíos seguidos. Espera unos minutos.','Too many in a row. Wait a few minutes.'):R('No se pudo guardar. Revisa tu internet.','Could not save. Check your internet.')})};
+      form.appendChild(el('div','h2',R('Agregar','Add')));form.appendChild(tabs);form.appendChild(ta);form.appendChild(amt);form.appendChild(pick);form.appendChild(file);form.appendChild(prev);form.appendChild(go);form.appendChild(msg);
+      form.appendChild(el('div','lock','🔒 '+R('Lo que agregas no se puede borrar ni cambiar. Si te equivocas, agrega una nota que lo corrija.','What you add cannot be deleted or changed. If you make a mistake, add a note that corrects it.')));upd()}
+  }
+  function shrink(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var s=Math.min(1,960/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);var q=.68,d=c.toDataURL('image/jpeg',q);while(d.length>230000&&q>.3){q-=.1;d=c.toDataURL('image/jpeg',q)}res(d)};im.onerror=function(e){URL.revokeObjectURL(u);rej(e)};im.src=u})}
+})();
+</script>
+</body>
+</html>
