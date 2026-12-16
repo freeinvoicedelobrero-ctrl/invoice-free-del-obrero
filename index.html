@@ -1592,7 +1592,8 @@ function stmtSheet(id){return{live:true,render(){
     <div class="kv" style="font-size:1.1em"><b>${rt('Saldo pendiente','Balance due')}</b><b class="num ${st.due>0.005?'red':'green'}">${money(st.due)}</b></div>
   </div>
   ${st.due>0.005?`<div style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;text-align:center;margin:6px 0 10px">${ageL.map((l,i)=>`<div style="background:#14161b;border-radius:8px;padding:6px 2px"><div class="small" style="opacity:.75">${l}</div><div class="num small ${i&&st.age[i]>0.005?'red':''}" style="font-weight:600">${money(st.age[i])}</div></div>`).join('')}</div>`:''}
-  <div class="btns"><button class="btn primary" data-act="stmtShare" data-id="${id}">📤 ${rt('Enviar estado de cuenta','Send statement')}</button>${st.unpaid.length?`<button class="btn" data-act="stmtPaidAsk" data-id="${id}">✓ ${rt('Marcar todo pagado','Mark all paid')}</button>`:''}</div>
+  <div class="btns"><button class="btn primary" data-act="stmtShare" data-id="${id}">📤 ${rt('Enviar estado de cuenta','Send statement')}</button>${st.unpaid.length?`<button class="btn" data-act="stmtPayAsk" data-id="${id}">💵 ${rt('Anotar pago','Record payment')}</button>`:''}</div>
+  ${st.unpaid.length?`<button class="linkbtn" style="padding:6px 0 0" data-act="stmtPaidAsk" data-id="${id}">✓ ${rt('Marcar todo pagado','Mark all paid')}</button>`:''}
   <div class="small" style="margin:8px 0 4px;opacity:.8">${rt('Facturas en este periodo','Invoices in this period')} (${st.docs.length})</div>
   ${st.docs.length?`<div class="list">${st.docs.slice().reverse().map(d=>docRow(d)).join('')}</div>`:`<div class="empty">${t('noData')}</div>`}</div>`;
 }}}
@@ -2618,6 +2619,26 @@ const A={
   stmtPaidAsk:e=>{const id=e.dataset.id,st=stmtData(id,'all');popCard(`<div style="padding:16px 18px"><b>✓ ${rt('Marcar todo pagado','Mark all paid')}</b><p class="small">${rt('Se registra el pago de ','This records payment for ')}${st.unpaid.length} ${rt('factura(s) por ','invoice(s) totaling ')}<b>${esc(money(st.due))}</b>. ${rt('Hazlo solo si el dinero ya llegó a tu banco o billetera.','Only do this if the money is already in your bank or wallet.')}</p>
     <div class="field"><label for="sp-m">${rt('Cómo te pagaron','How they paid')}</label><select class="in" id="sp-m">${['Check','Zelle','ACH','Cash','Card','Other'].map(m=>`<option>${m}</option>`).join('')}</select></div>
     <div class="btns" style="margin-top:10px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn primary" data-act="stmtPaidDo" data-id="${id}">${rt('Sí, marcar pagado','Yes, mark paid')}</button></div></div>`)},
+  stmtPayAsk:e=>{const id=e.dataset.id,c=S.clients[id];if(!c)return;const st=stmtData(id,'all');const docs=st.unpaid.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))||String(a.number).localeCompare(String(b.number),undefined,{numeric:true}));
+    popCard(`<div style="padding:16px 18px;max-height:80dvh;overflow:auto"><b style="font-size:17px">💵 ${rt('Anotar un pago de ','Record a payment from ')+esc(c.name)}</b>
+     <p class="small" style="margin:6px 0 0">${rt('Pon el monto del cheque o depósito. La app lo reparte de la factura más vieja a la más nueva; puedes cambiar cada monto.','Enter the check or deposit amount. The app spreads it from the oldest invoice to the newest; you can change each amount.')}</p>
+     <div class="grid2" style="margin-top:12px"><div class="field"><label for="sp-a">${t('amount')}</label><input class="in num" id="sp-a" type="number" step="0.01" inputmode="decimal" placeholder="${esc(st.due.toFixed(2))}"></div><div class="field"><label for="sp-d">${t('date')}</label><input class="in" id="sp-d" type="date" value="${todayISO()}"></div></div>
+     <div class="grid2"><div class="field"><label for="sp-m">${rt('Cómo','How')}</label><select class="in" id="sp-m">${['Check','Zelle','ACH','Cash','Card','Other'].map(m=>`<option>${m}</option>`).join('')}</select></div><div class="field"><label for="sp-r">${rt('# de cheque / ref.','Check # / ref.')}</label><input class="in" id="sp-r" maxlength="60"></div></div>
+     <div class="gl" style="margin:6px 0 4px">${rt('Cómo se reparte','How it is applied')}</div>
+     ${docs.map(d=>`<div class="kv" style="align-items:center"><span>#${esc(d.number)} <span class="small">${fdate(d.date)}</span><br><span class="small">${rt('Debe ','Owes ')+money(calc(d).balance)}</span></span><input class="in num sp-x" data-d="${d.id}" data-max="${calc(d).balance.toFixed(2)}" type="number" step="0.01" inputmode="decimal" value="0" style="width:120px;margin:0"></div>`).join('')}
+     <p class="small" id="sp-sum" style="margin:8px 0 0"></p>
+     <div class="btns" style="margin-top:10px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn primary" data-act="stmtPayDo" data-id="${id}" data-keep="1">${t('save')}</button></div></div>`);
+    const a=document.getElementById('sp-a'),xs=[...document.querySelectorAll('.sp-x')],sum=document.getElementById('sp-sum');
+    const show=()=>{const tot=r2(+a.value||0),ap=r2(xs.reduce((s2,x)=>s2+(+x.value||0),0)),over=r2(tot-ap);sum.innerHTML=`${rt('Aplicado ','Applied ')}<b>${esc(money(ap))}</b>`+(Math.abs(over)>0.005?` · <span class="red">${over>0?rt('Sin aplicar ','Not applied ')+esc(money(over)):rt('Te pasaste por ','Over by ')+esc(money(-over))}</span>`:' ✓')};
+    a.addEventListener('input',()=>{let left=r2(+a.value||0);xs.forEach(x=>{const m=+x.dataset.max;const v=r2(Math.min(m,Math.max(0,left)));x.value=v.toFixed(2);left=r2(left-v)});show()});
+    xs.forEach(x=>x.addEventListener('input',show));show();setTimeout(()=>a.focus(),60)},
+  stmtPayDo:e=>{const id=e.dataset.id,tot=r2(+$('#sp-a').value||0),d0=$('#sp-d').value||todayISO(),m=$('#sp-m').value,ref=($('#sp-r').value||'').trim().slice(0,60);
+    const rows=[...document.querySelectorAll('.sp-x')].map(x=>({d:S.docs[x.dataset.d],a:r2(Math.min(+x.value||0,+x.dataset.max))})).filter(r=>r.d&&r.a>0.004);
+    const ap=r2(rows.reduce((s2,r)=>s2+r.a,0));if(!ap){toast(rt('Pon el monto del pago','Enter the payment amount'));return false}
+    if(tot&&ap>tot+0.005){toast(rt('Repartiste más que el pago','You applied more than the payment'));return false}
+    const gid=uid(),note=rt('Pago de ','Payment of ')+money(tot||ap)+(rows.length>1?rt(' repartido en ',' split across ')+rows.length+rt(' facturas',' invoices'):'');
+    rows.forEach(r=>{const d=r.d;d.payments=d.payments||[];d.payments.push({id:uid(),amount:r.a,date:d0,method:m,ref,note,memo:payRef(d),grp:gid});d.sent=true;d.sentAt=d.sentAt||Date.now();d.updatedAt=Date.now();setTimeout(()=>{try{ensurePayShort(S.docs[d.id])}catch(x){}},300)});
+    closeMore();commit();redrawSheet();toast('✓ '+money(ap)+rt(' en ',' on ')+rows.length+rt(' factura(s)',' invoice(s)')+(tot>ap+0.005?' · '+rt('sin aplicar ','not applied ')+money(tot-ap):''))},
   stmtPaidDo:e=>{const id=e.dataset.id,m=(document.getElementById('sp-m')||{}).value||'Other';const st=stmtData(id,'all');
     st.unpaid.forEach(d=>{const b=calc(d).balance;if(b>0.005){d.payments=d.payments||[];d.payments.push({id:uid(),amount:b,date:todayISO(),method:m,note:rt('Estado de cuenta','Statement')});d.updatedAt=Date.now();try{ensurePayShort(d)}catch(x){}}});
     closeMore();commit();redrawSheet();toast(rt('✓ Pagos registrados','✓ Payments recorded'))},
