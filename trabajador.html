@@ -129,7 +129,8 @@ a.btn{display:flex;align-items:center;justify-content:center;width:100%;min-heig
     if(d.on&&ago<150000){pres.className='live';pres.textContent=R('En línea ahora','Online now')}else{var mm=Math.round(ago/60000),hh=Math.round(ago/36e5),dd=Math.round(ago/864e5);if(dd>14){pres.hidden=true;return}pres.className='live off';pres.textContent=R('Activo hace ','Active ')+(mm<60?mm+R(' min',' min ago'):hh<24?hh+R(' h',' h ago'):dd+R(dd>1?' días':' día',dd>1?' days ago':' day ago'))}}).catch(function(){})};
     presGet();setInterval(function(){if(!document.hidden)presGet()},30000)}
   var amt=el('div','amt',money(stage==='confirm'||stage==='done'?(o.pd&&o.pd.a)||o.tot:o.tot));hero.appendChild(amt);
-  var pill=stage==='done'?['ok',R('✓ Pagado y confirmado','✓ Paid and confirmed')]:stage==='confirm'?['ok',R('Pagado · confirma que lo recibiste','Paid · confirm you got it')]:stage==='wait'?['wait',R('Enviado · esperando el pago','Sent · waiting for payment')]:['',R('Revisa y confirma','Review and confirm')];
+  var pp=Array.isArray(o.pp)?o.pp.slice(0,30):[],paidSum=Math.round(pp.reduce(function(a,p){return a+(+p[1]||0)},0)*100)/100,leftAmt=Math.max(0,Math.round(((+o.tot||0)-paidSum)*100)/100);
+  var pill=stage==='wait'&&paidSum>0?['wait',R('Abonado ','Paid ')+money(paidSum)+' · '+R('falta ','left ')+money(leftAmt)]:stage==='done'?['ok',R('✓ Pagado y confirmado','✓ Paid and confirmed')]:stage==='confirm'?['ok',R('Pagado · confirma que lo recibiste','Paid · confirm you got it')]:stage==='wait'?['wait',R('Enviado · esperando el pago','Sent · waiting for payment')]:['',R('Revisa y confirma','Review and confirm')];
   hero.appendChild(el('span','pill '+pill[0],pill[1]));
   var st=el('div','steps'),sn=['review','wait','confirm','done'].indexOf(stage);
   [R('Revisar','Review'),R('Aprobado','Approved'),R('Pagado','Paid'),R('Confirmado','Confirmed')].forEach(function(l,i){var s=el('div','stp'+(i<sn||stage==='done'?' on':i===sn?' now':''));s.appendChild(el('i',null,i<sn||stage==='done'?'✓':String(i+1)));s.appendChild(el('span',null,l));st.appendChild(s)});
@@ -195,6 +196,9 @@ a.btn{display:flex;align-items:center;justify-content:center;width:100%;min-heig
     var pending=(o.ex||[]).some(function(x){return x[2]!=='ok'&&x[2]!=='no'});
     c.appendChild(el('p','small',pending?R((co||'Tu contratista')+' está revisando tus extras. Abre este mismo link después para ver el total final.',(co||'Your contractor')+' is reviewing your extras. Open this same link later to see the final total.'):R((co||'Tu contratista')+' ya tiene tus datos para pagarte. Cuando te pague, abre este link otra vez para confirmar.',(co||'Your contractor')+' has your details to pay you. When you get paid, open this link again to confirm.')));
     if(sent&&sent.pay&&MT[sent.pay.m])c.appendChild(el('p','small',R('Cobro por: ','Getting paid by: ')+MT[sent.pay.m][0]+(sent.pay.v?' · '+sent.pay.v:'')));
+    if(pp.length){var ab=el('div','card');ab.appendChild(el('div','h2',R('Abonos que te han hecho','Payments made to you')));pp.forEach(function(p){var li=el('div','li');var a=el('div');a.appendChild(el('div','ld',clean(p[0],10)));a.appendChild(el('div','lq',[clean(p[2],30),clean(p[3],40)].filter(Boolean).join(' · ')));li.appendChild(a);li.appendChild(el('div','la',money(p[1])));ab.appendChild(li)});
+      var t1=el('div','tot');t1.appendChild(el('span',null,R('Pagado','Paid')));t1.appendChild(el('span',null,money(paidSum)));ab.appendChild(t1);
+      if(leftAmt>0.005){var t2=el('div','tot');t2.style.borderTop='0';t2.style.marginTop='0';t2.appendChild(el('span',null,R('Falta','Left')));t2.appendChild(el('span',null,money(leftAmt)));ab.appendChild(t2)}app.appendChild(ab)}
     var f=tell(R('Ya revisé el pago '+num+'. Mis datos para cobrar ya están en el link.','I reviewed payment '+num+'. My payout details are in the link.'));if(f)c.appendChild(f);
     app.appendChild(c);foot();
   }

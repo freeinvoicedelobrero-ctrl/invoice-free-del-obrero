@@ -1461,8 +1461,8 @@ function wkSignLinks(id,ids){const k=S.workers[id];if(!k)return;const ws=ids.map
 let wkTab='pays';
 function workerFile(id){return{live:true,render(){
   const k=S.workers[id];if(!k)return sheetHead('')+`<div class="wrap"><div class="empty">${t('noData')}</div></div>`;
-  const yr=todayISO().slice(0,4),ws=wpList().filter(w=>w.workerId===id),open=ws.filter(w=>!w.paid);
-  const owe=r2(open.reduce((s,w)=>s+wpCalc(w).total,0)),paidYr=r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0));
+  const yr=todayISO().slice(0,4),ws=wpList().filter(w=>w.workerId===id),open=ws.filter(w=>wpLeft(w)>0.005);
+  const owe=r2(open.reduce((s,w)=>s+wpLeft(w),0)),paidYr=r2(ws.reduce((s,w)=>s+wpPaidIn(w,yr),0));
   const jobs=[...new Set(ws.map(w=>w.jobId).filter(j=>j&&S.jobs[j]))].map(j=>S.jobs[j]);
   const pt=k.payout;
   return sheetHead(wkIco(k)+' '+k.name,{right:`<button class="textbtn" data-act="wkEdit" data-id="${id}">${t('edit')}</button>`})+`<div class="wrap sheet-b">
@@ -1479,11 +1479,11 @@ function workerFile(id){return{live:true,render(){
   ${wkTab==='jobs'?(jobs.length?`<div class="list">${jobs.map(j=>{const mine=ws.filter(w=>w.jobId===j.id).reduce((s,w)=>s+(w.paid?+w.paid.amt:wpCalc(w).total),0);return `<button class="row" data-act="jobFile" data-id="${j.id}"><div class="main"><div class="t1">📁 ${esc(j.name)}</div><div class="t2">${esc(clientName(j.clientId))}${j.address?' · '+esc(j.address):''}</div></div><div class="amt num"><div class="a1">${money(mine)}</div></div></button>`}).join('')}</div>`:`<div class="empty">${t('noData')}</div>`)
    :(ws.length?`<div class="list">${ws.map(w=>{const c=wpCalc(w),j=wpJob(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">WP-${w.num}${j?' · '+esc(j.name):''}</div><div class="t2">${fdate(w.date)}</div><div style="margin-top:4px">${wpBadge(wpStatus(w))}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`}).join('')}</div>`:`<div class="empty">${t('noData')}</div>`)}
   </div>`}}}
-function wkPayAllPop(id){const k=S.workers[id];if(!k)return;const open=wpList().filter(w=>w.workerId===id&&!w.paid);const tot=r2(open.reduce((s,w)=>s+wpCalc(w).total,0)),pt=k.payout;
+function wkPayAllPop(id){const k=S.workers[id];if(!k)return;const open=wpList().filter(w=>w.workerId===id&&wpLeft(w)>0.005);const tot=r2(open.reduce((s,w)=>s+wpLeft(w),0)),pt=k.payout;
   const href=pt?wpPayLink(pt,tot.toFixed(2),'WP '+open.map(w=>w.num).join(',')):'';
   popCard(`<div style="padding:16px 18px"><b style="font-size:17px">💵 ${rt('Pagar todo a ','Pay all to ')+esc(k.name)}</b>
    <div style="font-size:30px;font-weight:800;margin:6px 0" class="num">${money(tot)}</div>
-   <div class="small">${open.map(w=>{const j=wpJob(w);return `WP-${w.num}${j?' · '+esc(j.name):''} · ${money(wpCalc(w).total)}`}).join('<br>')}</div>
+   <div class="small">${open.map(w=>{const j=wpJob(w);return `WP-${w.num}${j?' · '+esc(j.name):''} · ${money(wpLeft(w))}`}).join('<br>')}</div>
    ${pt?`<p class="small" style="margin:10px 0 0">${rt('Cobra por','Gets paid by')} <b>${esc(wpmName(pt.m))}</b>${pt.v?' · '+esc(pt.v):''}</p>`:''}
    <div class="grid2" style="margin-top:12px"><div class="field"><label for="wpa-d">${t('date')}</label><input class="in" id="wpa-d" type="date" value="${todayISO()}"></div><div class="field"><label for="wpa-m">${rt('Cómo','How')}</label><select class="in" id="wpa-m">${Object.keys(WPM).map(x=>`<option value="${x}" ${pt&&pt.m===x?'selected':''}>${esc(wpmName(x))}</option>`).join('')}</select></div></div>
    <div class="field"><label for="wpa-r">${rt('Número de confirmación (opcional)','Confirmation number (optional)')}</label><input class="in" id="wpa-r" maxlength="60"></div>
@@ -2162,7 +2162,7 @@ function jobFileData(jid){
   const exps=Object.values(S.expenses).filter(x=>x.jobId===jid).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   /* the referral commission is not a cost of the job: it is a share of the profit, so it is left out of the base */
   const isComm=w=>w&&w.kind==='comm',commIds=new Set(wps.filter(isComm).map(w=>w.id));
-  const spent=exps.filter(x=>!commIds.has(x.wpId)).reduce((s,x)=>s+(+x.amount||0),0),crewOwed=wps.filter(w=>!w.paid&&!isComm(w)).reduce((s,w)=>s+wpCalc(w).total,0);
+  const spent=exps.filter(x=>!commIds.has(x.wpId)).reduce((s,x)=>s+(+x.amount||0),0),crewOwed=wps.filter(w=>!isComm(w)).reduce((s,w)=>s+wpLeft(w),0);
   const base=r2(billed-spent-crewOwed),j=S.jobs[jid]||{},ref=j.ref&&S.workers[j.ref.workerId]?j.ref:null,pct=ref?Math.min(100,Math.max(0,+ref.pct||0)):0;
   const comm=ref?r2(Math.max(0,base)*pct/100):0,commW=wps.find(isComm)||null;
   return{docs,billed:r2(billed),collected:r2(collected),wps,exps:exps.filter(x=>!x.wpId),spent:r2(spent),crewOwed:r2(crewOwed),base,ref,pct,comm,commW,profit:r2(base-comm)}}
@@ -2753,8 +2753,7 @@ For each line repeat all 4: item, qty, unit, price, in that order. type=sub for 
   wkSave:e=>{const k=S.workers[e.dataset.id];if(!k)return;const n=($('#wk-n').value||'').trim();if(n)k.name=n.slice(0,80);k.phone=($('#wk-p').value||'').trim().slice(0,30);k.email=($('#wk-e').value||'').trim().slice(0,120);k.w9=$('#wk-w9').checked;{const ce=document.getElementById('wk-c');if(ce){k.contact=ce.value.trim().slice(0,80);if(!k.contact)delete k.contact}}k.type=['worker','rep'].includes($('#wk-t').value)?$('#wk-t').value:'sub';k.updatedAt=Date.now();commit();redrawSheet()},
   wkPayAll:e=>wkPayAllPop(e.dataset.id),
   wkPayAllSave:e=>{const id=e.dataset.id,k=S.workers[id];if(!k)return;const d=$('#wpa-d').value||todayISO(),mk=$('#wpa-m').value,ref=($('#wpa-r').value||'').trim().slice(0,60);
-    const open=wpList().filter(w=>w.workerId===id&&!w.paid);open.forEach(w=>{const a=wpCalc(w).total;w.paid={amt:a,date:d,m:wpmName(mk),mk,ref,at:Date.now(),batch:open.length};
-      const eid=w.expenseId&&S.expenses[w.expenseId]?w.expenseId:uid();w.expenseId=eid;S.expenses[eid]={...(S.expenses[eid]||{}),id:eid,date:d,vendor:wpName(w),category:'crew',amount:a,jobId:w.jobId||'',note:'WP-'+w.num+' · '+w.paid.m+(ref?' · '+ref:''),wpId:w.id,updatedAt:Date.now()};wpTouch(w)});
+    const open=wpList().filter(w=>w.workerId===id&&wpLeft(w)>0.005);open.forEach(w=>{const ps=wpPays(w).slice(),p={id:uid(),amt:wpLeft(w),date:d,m:wpmName(mk),mk,ref,at:Date.now(),batch:open.length};ps.push(p);w.pays=ps;wpPayExpense(w,p,ps.length-1);wpFix(w);wpTouch(w)});
     commit();open.forEach(w=>{if(w.tok)wpSync(w)});redrawSheet();toast(rt('Pagos guardados','Payments saved'));
     const withLink=open.filter(w=>w.tok);if(withLink.length)setTimeout(()=>wkSignLinks(id,withLink.map(w=>w.id)),400)},
   teamInvite:e=>teamInvite(e.dataset.id),
@@ -2972,8 +2971,20 @@ FAB_SHORT.newWpay=['Trabajador','Worker'];
 const WPM={zelle:'Zelle',cashapp:'Cash App',venmo:'Venmo',paypal:'PayPal',interac:'Interac',spei:'SPEI (CLABE)',pix:'PIX',upi:'UPI',gcash:'GCash',iban:'IBAN',wise:'Wise',ln:'Lightning',btc:'Bitcoin',cash:['Efectivo','Cash'],check:['Cheque','Check'],other:['Otro','Other']};
 const wpmName=k=>{const v=WPM[k];return Array.isArray(v)?rt(v[0],v[1]):(v||rt('Otro','Other'))};
 function wpCalc(w){const base=r2((w.items||[]).reduce((s,i)=>s+(+i.qty||0)*(+i.rate||0),0)),exOk=r2((w.extras||[]).filter(x=>x.st==='ok').reduce((s,x)=>s+(+x.amt||0),0));return{base,exOk,total:r2(base+exOk),pendingEx:(w.extras||[]).filter(x=>x.st==='new').length}}
-function wpStatus(w){if(w.rcpt)return 'done';if(w.paid)return 'paid';if(wpCalc(w).pendingEx)return 'review';if(w.reply)return 'ready';if(w.tok)return 'sent';return 'topay'}
-const WPST={done:['✓ Confirmado','✓ Confirmed','paid'],paid:['Pagado','Paid','paid'],review:['Extras por revisar','Extras to review','overdue'],ready:['Listo para pagar','Ready to pay','partial'],sent:['Esperando al trabajador','Waiting for worker','sent'],topay:['Por pagar','To pay','unsent']};
+/* 💵 partial payments (abonos): one work note can be paid in several payments; each one goes to Expenses on its own */
+function wpPays(w){if(Array.isArray(w.pays))return w.pays;if(w.paid)return [{id:'p0',amt:+w.paid.amt||0,date:w.paid.date,m:w.paid.m,mk:w.paid.mk,ref:w.paid.ref||'',eid:w.expenseId||''}];return []}
+const wpPaidAmt=w=>r2(wpPays(w).reduce((s,p)=>s+(+p.amt||0),0));
+const wpLeft=w=>r2(Math.max(0,wpCalc(w).total-wpPaidAmt(w)));
+const wpPaidIn=(w,yr)=>r2(wpPays(w).filter(p=>String(p.date).slice(0,4)===yr).reduce((s,p)=>s+(+p.amt||0),0));
+function wpFix(w){/* keep w.paid as the summary of a FULLY paid note (the rest of the app reads it) */const ps=wpPays(w);if(!Array.isArray(w.pays))w.pays=ps;delete w.expenseId;
+  const sum=wpPaidAmt(w),tot=wpCalc(w).total;if(ps.length&&sum>=tot-0.005&&sum>0){const last=ps.slice().sort((a,b)=>String(a.date).localeCompare(String(b.date))).pop();
+    w.paid={amt:sum,date:last.date,m:[...new Set(ps.map(p=>p.m).filter(Boolean))].join(' + '),mk:last.mk,ref:ps.map(p=>p.ref).filter(Boolean).join(' · ').slice(0,120),at:w.paid&&w.paid.at||Date.now(),n:ps.length}}else delete w.paid}
+function wpPayExpense(w,p,k){const eid=p.eid&&S.expenses[p.eid]?p.eid:uid();p.eid=eid;
+  S.expenses[eid]={...(S.expenses[eid]||{}),id:eid,date:p.date,vendor:wpName(w),category:'crew',amount:+p.amt,jobId:w.jobId||'',note:'WP-'+w.num+(k>0||wpPays(w).length>1?' · '+rt('abono ','payment ')+(k+1):'')+' · '+(p.m||'')+(p.ref?' · '+p.ref:''),wpId:w.id,updatedAt:Date.now()}}
+function wpMigrateAll(){let ch=false;Object.values(S.wpays||{}).forEach(w=>{if(!Array.isArray(w.pays)&&w.paid){const ps=wpPays(w);w.pays=ps;wpFix(w);wpTouch(w);ch=true}});return ch}
+setTimeout(()=>{try{if(wpMigrateAll())commit()}catch(e){}},400);
+function wpStatus(w){if(w.rcpt)return 'done';if(w.paid)return 'paid';if(wpPaidAmt(w)>0.005)return 'partial';if(wpCalc(w).pendingEx)return 'review';if(w.reply)return 'ready';if(w.tok)return 'sent';return 'topay'}
+const WPST={done:['✓ Confirmado','✓ Confirmed','paid'],paid:['Pagado','Paid','paid'],partial:['Abonado','Partly paid','partial'],review:['Extras por revisar','Extras to review','overdue'],ready:['Listo para pagar','Ready to pay','partial'],sent:['Esperando al trabajador','Waiting for worker','sent'],topay:['Por pagar','To pay','unsent']};
 const wpBadge=s=>`<span class="badge b-${WPST[s][2]}">${rt(WPST[s][0],WPST[s][1])}</span>`;
 const wpName=w=>(S.workers[w.workerId]||{}).name||w.wname||'—';
 const wpJob=w=>w.jobId&&S.jobs[w.jobId]?S.jobs[w.jobId]:null;
@@ -2984,12 +2995,12 @@ function wpPayTarget(w){const wk=S.workers[w.workerId]||{};return (w.reply&&w.re
 /* list */
 function wpSheet(){return{live:true,render(){
   const list=wpList(),yr=todayISO().slice(0,4);
-  const owe=list.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0),paidYr=list.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0);
-  const people=Object.values(S.workers||{}).map(k=>{const ws=list.filter(w=>w.workerId===k.id);return {k,n:ws.length,owe:r2(ws.filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0)),yr:r2(ws.filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).reduce((s,w)=>s+(+w.paid.amt||0),0))}}).filter(x=>x.n||Object.values(S.jobs).some(j=>j.ref&&j.ref.workerId===x.k.id)).sort((a,b)=>b.owe-a.owe||a.k.name.localeCompare(b.k.name));
+  const owe=list.reduce((s,w)=>s+wpLeft(w),0),paidYr=list.reduce((s,w)=>s+wpPaidIn(w,yr),0);
+  const people=Object.values(S.workers||{}).map(k=>{const ws=list.filter(w=>w.workerId===k.id);return {k,n:ws.length,owe:r2(ws.reduce((s,w)=>s+wpLeft(w),0)),yr:r2(ws.reduce((s,w)=>s+wpPaidIn(w,yr),0))}}).filter(x=>x.n||Object.values(S.jobs).some(j=>j.ref&&j.ref.workerId===x.k.id)).sort((a,b)=>b.owe-a.owe||a.k.name.localeCompare(b.k.name));
   return sheetHead(rt('👷 Pagos a trabajadores','👷 Worker payments'),{right:`<button class="textbtn" data-act="newWpay">+</button>`})+`<div class="wrap sheet-b">
   ${people.length?`<div class="gl" style="margin:14px 0 8px">${rt('Trabajadores','Workers')}</div><div class="qps">${people.map(x=>`<button class="qp" data-act="wkFile" data-id="${x.k.id}"><b>${wkIco(x.k)} ${esc(x.k.name)}</b><span class="num ${x.owe>0.005?'red':''}">${x.owe>0.005?rt('Debes ','Owe ')+money(x.owe):'✓ '+money(x.yr)}</span></button>`).join('')}</div>`:''}
   <div class="cards" style="margin-top:14px"><div class="card"><span class="lbl">${rt('Por pagar','To pay')}</span><span class="val num ${owe>0?'red':''}">${money(owe)}</span></div><div class="card"><span class="lbl">${rt('Pagado en ','Paid in ')+yr}</span><span class="val num">${money(paidYr)}</span></div></div>
-  ${list.length?`<div class="list" style="margin-top:14px">${list.map(w=>{const c=wpCalc(w),j=wpJob(w),s=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}${j?' · '+esc(j.name):w.addr?' · '+esc(w.addr):''}</div><div style="margin-top:4px">${wpBadge(s)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div></div></button>`}).join('')}</div>
+  ${list.length?`<div class="list" style="margin-top:14px">${list.map(w=>{const c=wpCalc(w),j=wpJob(w),s=wpStatus(w);return `<button class="row" data-act="wpView" data-id="${w.id}"><div class="main"><div class="t1">${esc(wpName(w))}</div><div class="t2">${fdate(w.date)} · WP-${w.num}${j?' · '+esc(j.name):w.addr?' · '+esc(w.addr):''}</div><div style="margin-top:4px">${wpBadge(s)}</div></div><div class="amt num"><div class="a1">${money(w.paid?w.paid.amt:c.total)}</div>${!w.paid&&wpPaidAmt(w)>0?`<div class="small">${rt('falta ','left ')+money(wpLeft(w))}</div>`:''}</div></button>`}).join('')}</div>
   <button class="btn" style="margin-top:14px" data-act="wpYear">📊 ${rt('Total por trabajador (para el 1099)','Totals per worker (for the 1099)')}</button>`
   :`<div class="empty"><b>${rt('Paga a tus trabajadores fácil','Pay your workers the easy way')}</b><span>${rt('Haz la nota del trabajo y mándale el link. Él revisa, agrega extras y dice dónde cobrar. Tú le pagas desde tu Zelle, banco o cartera, y él firma de recibido. Todo queda sellado en Bitcoin SV.','Write up the work and send the link. They review it, add extras and say where to get paid. You pay from your own Zelle, bank or wallet, and they sign that they got it. Everything is sealed on Bitcoin SV.')}</span><button class="btn primary" data-act="newWpay">+ ${rt('Nuevo pago','New payment')}</button></div>`}
   </div>`;
@@ -3025,7 +3036,7 @@ const wkIco=k=>({sub:'🏗️',worker:'👷',rep:'🤝'})[wkType(k)];
 const wkTypeName=v=>v==='rep'?rt('Vendedor','Sales'):v==='worker'?rt('Trabajador','Worker'):rt('Subcontratista','Subcontractor');
 function wkRows(q){const nq=cpNorm(q).trim(),dq=String(q||'').replace(/\D/g,'');const all=Object.values(S.workers||{}).filter(k=>wkType(k)===WE.wtype);
   const last={};Object.values(S.wpays||{}).forEach(w=>{if(!last[w.workerId]||w.date>last[w.workerId])last[w.workerId]=w.date});
-  const row=k=>{const owe=Object.values(S.wpays||{}).filter(w=>w.workerId===k.id&&!w.paid).reduce((s,w)=>s+wpCalc(w).total,0);return `<button class="mi cpr${k.id===WE.workerId?' on':''}" data-act="wpPickSet" data-id="${k.id}"><b>${esc(k.name)}</b><small>${esc([k.contact?'👤 '+k.contact:'',k.phone?fmtPhone(k.phone):'',k.payout?wpmName(k.payout.m):'',owe>0.005?rt('Le debes ','You owe ')+money(owe):''].filter(Boolean).join(' · '))}</small></button>`};
+  const row=k=>{const owe=Object.values(S.wpays||{}).filter(w=>w.workerId===k.id).reduce((s,w)=>s+wpLeft(w),0);return `<button class="mi cpr${k.id===WE.workerId?' on':''}" data-act="wpPickSet" data-id="${k.id}"><b>${esc(k.name)}</b><small>${esc([k.contact?'👤 '+k.contact:'',k.phone?fmtPhone(k.phone):'',k.payout?wpmName(k.payout.m):'',owe>0.005?rt('Le debes ','You owe ')+money(owe):''].filter(Boolean).join(' · '))}</small></button>`};
   let list;if(!nq)list=all.sort((a,b)=>String(last[b.id]||'').localeCompare(String(last[a.id]||''))||a.name.localeCompare(b.name));
   else list=all.filter(k=>cpNorm(k.name).includes(nq)||cpNorm(k.contact).includes(nq)||(dq.length>=3&&String(k.phone||'').replace(/\D/g,'').includes(dq))).sort((a,b)=>(cpNorm(a.name).startsWith(nq)?0:1)-(cpNorm(b.name).startsWith(nq)?0:1)||a.name.localeCompare(b.name));
   const add=`<button class="mi" data-act="wpPickNew" style="color:var(--accent);font-weight:700">+ ${WE.wtype==='sub'?rt('Agregar subcontratista','Add subcontractor'):WE.wtype==='rep'?rt('Agregar vendedor','Add salesperson'):rt('Agregar trabajador','Add worker')}${nq?` «${esc(String(q).trim().slice(0,60))}»`:''}</button>`;
@@ -3043,8 +3054,8 @@ function wpDetail(id){return{live:true,render(){
   const c=wpCalc(w),s=wpStatus(w),j=wpJob(w),pt=wpPayTarget(w),ok='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const st=[[rt('Creado','Created'),w.date],[rt('Enviado','Sent'),w.sentAt||(w.tok&&true)],[rt('Revisado','Reviewed'),w.reply&&w.reply.at],[rt('Pagado','Paid'),w.paid&&w.paid.date],[rt('Firmado','Signed'),w.rcpt&&w.rcpt.at]];
   const done=st.map(x=>!!x[1]);let last=-1;done.forEach((v,i)=>{if(v)last=i});const now=last+1<st.length?last+1:-1;
-  const head={topay:[rt('Por pagar','To pay'),rt('Mándale el link para que revise, o págale directo','Send the link so they review it, or pay them directly')],sent:[rt('Esperando al trabajador','Waiting for the worker'),rt('Te aviso cuando revise y mande sus datos','I will tell you when they review and send their details')],review:[rt('Hay extras por revisar','Extras to review'),rt('Apruébalos o recházalos abajo','Approve or decline them below')],ready:[rt('Listo para pagar','Ready to pay'),pt?wpmName(pt.m):''],paid:[rt('Pagado','Paid'),rt('Esperando que firme de recibido','Waiting for their signed receipt')],done:[rt('Pagado y firmado','Paid and signed'),rt('Recibo sellado en Bitcoin SV','Receipt sealed on Bitcoin SV')]}[s];
-  const prim=w.paid?(w.tok&&!w.rcpt?['wpSend',rt('Mandar link para que firme de recibido','Send link to sign the receipt')]:null):c.pendingEx?null:['wpPay','💵 '+rt('Pagar ','Pay ')+money(c.total)];
+  const head={topay:[rt('Por pagar','To pay'),rt('Mándale el link para que revise, o págale directo','Send the link so they review it, or pay them directly')],sent:[rt('Esperando al trabajador','Waiting for the worker'),rt('Te aviso cuando revise y mande sus datos','I will tell you when they review and send their details')],review:[rt('Hay extras por revisar','Extras to review'),rt('Apruébalos o recházalos abajo','Approve or decline them below')],ready:[rt('Listo para pagar','Ready to pay'),pt?wpmName(pt.m):''],paid:[rt('Pagado','Paid'),rt('Esperando que firme de recibido','Waiting for their signed receipt')],partial:[rt('Abonado','Partly paid'),rt('Pagado ','Paid ')+money(wpPaidAmt(w))+' · '+rt('falta ','left ')+money(wpLeft(w))],done:[rt('Pagado y firmado','Paid and signed'),rt('Recibo sellado en Bitcoin SV','Receipt sealed on Bitcoin SV')]}[s];
+  const pdAmt=wpPaidAmt(w),left=wpLeft(w);const prim=w.paid?(w.tok&&!w.rcpt?['wpSend',rt('Mandar link para que firme de recibido','Send link to sign the receipt')]:null):c.pendingEx?null:['wpPay','💵 '+(pdAmt>0?rt('Pagar lo que falta ','Pay what is left ')+money(left):rt('Pagar ','Pay ')+money(c.total))];
   const steps=`<div class="steps" role="list"><div class="sr">${st.map(([l,v],i)=>`<div class="st${done[i]?' on':''}${i===now?' now':''}" role="listitem"><div class="dot">${done[i]?ok:`<span style="font-size:13px;font-weight:700">${i+1}</span>`}</div><div class="sl">${esc(l)}</div><div class="sd">${done[i]&&v!==true?stepDate(v):'&nbsp;'}</div></div>`).join('')}</div><div class="sh">${esc(head[0])}${head[1]?`<small>${esc(head[1])}</small>`:''}</div></div>`;
   const exHtml=(w.extras||[]).map((x,k)=>`<div class="kv"><span>${esc(x.desc)} <span class="small">${x.st==='ok'?'✓ '+rt('aprobado','approved'):x.st==='no'?'✕ '+rt('no aprobado','declined'):'⏳ '+rt('extra nuevo','new extra')}</span>${x.st==='new'&&!w.paid?`<br><span style="display:inline-flex;gap:8px;margin-top:6px"><button class="btn" style="min-height:38px;padding:0 14px" data-act="wpEx" data-id="${id}" data-i="${k}" data-v="ok">✓ ${rt('Aprobar','Approve')}</button><button class="btn" style="min-height:38px;padding:0 14px" data-act="wpEx" data-id="${id}" data-i="${k}" data-v="no">✕ ${rt('No','Decline')}</button></span>`:''}</span><span class="num" style="${x.st==='no'?'text-decoration:line-through;opacity:.6':''}">${money(x.amt)}</span></div>`).join('');
   const r=w.reply,rc=w.rcpt;
@@ -3052,13 +3063,15 @@ function wpDetail(id){return{live:true,render(){
   <div class="hero"><div class="no num">${money(w.paid?w.paid.amt:c.total)}</div><div class="due">${S.workers[w.workerId]?`<button class="linkbtn" style="padding:0;display:inline" data-act="wkFile" data-id="${w.workerId}">👷 ${esc(wpName(w))} ›</button>`:esc(wpName(w))} ${wpBadge(s)}</div></div>
   ${steps}
   ${prim?`<button class="btn primary" style="margin:12px 0 10px" data-act="${prim[0]}" data-id="${id}">${prim[1]}</button>`:''}
-  <div class="dacts">${w.paid?'':`<button class="btn" data-act="wpSend" data-id="${id}">🔗 ${w.tok?rt('Link otra vez','Link again'):rt('Mandar link','Send link')}</button>`}${w.paid?'':`<button class="btn" data-act="wpPaidAsk" data-id="${id}">✓ ${rt('Ya le pagué','I paid')}</button>`}<button class="btn" data-act="wpMore" data-id="${id}">⋯ ${t('more')}</button></div>
+  <div class="dacts">${w.paid?'':`<button class="btn" data-act="wpSend" data-id="${id}">🔗 ${w.tok?rt('Link otra vez','Link again'):rt('Mandar link','Send link')}</button>`}${w.paid?'':`<button class="btn" data-act="wpPaidAsk" data-id="${id}">✓ ${pdAmt>0?rt('Otro abono','Add payment'):rt('Anotar pago','Record payment')}</button>`}<button class="btn" data-act="wpMore" data-id="${id}">⋯ ${t('more')}</button></div>
   ${r?`<div class="group"><div class="gl">${rt('Lo que mandó el trabajador','What the worker sent')}</div><div class="kv"><span>${rt('Nombre','Name')}</span><span>${esc(r.name)}</span></div>${r.pay?`<div class="kv"><span>${rt('Cobra por','Gets paid by')}</span><span>${esc(wpmName(r.pay.m))}${r.pay.v?`<br><span class="small" style="overflow-wrap:anywhere">${esc(r.pay.v)}</span>`:''}</span></div>`:''}${r.note?`<p class="small" style="margin:8px 0 0;white-space:pre-wrap">${esc(r.note)}</p>`:''}</div>`:''}
   <div class="group">${j?`<div class="kv"><span>${t('job')}</span><span>${esc(j.name)}</span></div>`:''}${w.addr?`<div class="kv"><span>${rt('Dirección','Address')}</span><span>${esc(w.addr)}</span></div>`:''}<div class="kv"><span>${t('date')}</span><span>${fdate(w.date)}</span></div></div>
   <div class="group"><div class="gl">${t('items')}</div>${(w.items||[]).map(i=>`<div class="kv"><span>${esc(i.desc||'—')}<br><span class="small num">${esc(i.qty)} ${esc(i.unit||'')} × ${money(i.rate)}</span></span><span class="num">${money((+i.qty||0)*(+i.rate||0))}</span></div>`).join('')}
   ${exHtml?`<div class="gl" style="margin-top:12px">${rt('Extras','Extras')}</div>${exHtml}`:''}
   <div class="tot"><span>${t('total')}</span><span>${money(c.total)}</span></div></div>
-  ${w.paid?`<div class="group"><div class="gl">${rt('Pago','Payment')}</div><div class="kv"><span>${fdate(w.paid.date)}</span><span class="num">${money(w.paid.amt)}</span></div><div class="kv"><span>${rt('Por','Via')}</span><span>${esc(w.paid.m||'')}${w.paid.ref?`<br><span class="small">${esc(w.paid.ref)}</span>`:''}</span></div><p class="small" style="margin:6px 0 0">${rt('Anotado en Gastos como mano de obra.','Saved in Expenses as labor.')}</p></div>`:''}
+  ${wpPays(w).length?`<div class="group"><div class="gl">${wpPays(w).length>1?rt('Abonos','Payments'):rt('Pago','Payment')}</div>${wpPays(w).map(p=>`<div class="kv"><span>${fdate(p.date)}<br><span class="small">${esc(p.m||'')}${p.ref?' · '+esc(p.ref):''}</span></span><span class="num">${money(p.amt)}${w.rcpt?'':`<br><button class="linkbtn" style="padding:2px 0 0;justify-content:flex-end;font-size:13px" data-act="wpPayDel" data-id="${id}" data-p="${esc(p.id)}">${rt('Quitar','Remove')}</button>`}</span></div>`).join('')}
+   <div class="kv" style="font-weight:700"><span>${rt('Pagado','Paid')}</span><span class="num">${money(pdAmt)}</span></div>${left>0.005?`<div class="kv" style="font-weight:700"><span>${rt('Falta','Left to pay')}</span><span class="num red">${money(left)}</span></div>`:pdAmt>c.total+0.005?`<div class="kv"><span>${rt('Pagaste de más','Overpaid')}</span><span class="num red">${money(pdAmt-c.total)}</span></div>`:''}
+   <p class="small" style="margin:6px 0 0">${rt('Cada abono queda en Gastos como mano de obra.','Each payment is saved in Expenses as labor.')}</p></div>`:''}
   ${rc?`<div class="group"><div class="gl">${rt('Recibo firmado','Signed receipt')}</div><div style="display:flex;gap:12px;align-items:center"><img src="${safeImg(rc.img)}" alt="" style="height:44px;max-width:45%;background:#fff;border-radius:8px;padding:2px"><div class="small">✓ ${esc(rc.name)} · ${money(rc.amt)}<br>${esc(new Date(rc.at).toLocaleString(lang==='es'?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'}))}</div></div>${rc.seal&&rc.seal.txid?`<a class="btn" style="margin-top:8px" href="${esc(sigSealLink(rc.seal))}" target="_blank" rel="noopener">✓ ${rt('Sellado en Bitcoin SV · Verificar','Sealed on Bitcoin SV · Verify')}</a>`:''}</div>`:''}
   ${w.note?`<div class="group"><div class="gl">${t('note')}</div><p style="margin:0;white-space:pre-wrap">${esc(w.note)}</p></div>`:''}
   </div>`}}}
@@ -3071,6 +3084,7 @@ async function wpOffer(w){if(!w.tok||!menuCloudOK())return;const c=wpCalc(w),p=S
     it:(w.items||[]).filter(i=>i.desc||+i.rate).slice(0,60).map(i=>[String(i.desc||'').slice(0,140),+i.qty||0,String(i.unit||'').slice(0,12),r2(+i.rate||0)]),
     ex:(w.extras||[]).slice(0,20).map(x=>[String(x.desc).slice(0,140),r2(+x.amt||0),x.st]),tot:c.total,nt:(w.note||'').slice(0,600),st:w.paid?'paid':'open',rp:w.reply?1:0,cf:w.rcpt?1:0,h:w.h};
   if(w.paid)o.pd={a:r2(+w.paid.amt||0),m:String(w.paid.m||'').slice(0,40),d:w.paid.date||'',ref:String(w.paid.ref||'').slice(0,60)};
+  {const ps=wpPays(w);if(ps.length)o.pp=ps.slice(0,30).map(p=>[String(p.date||'').slice(0,10),r2(+p.amt||0),String(p.m||'').slice(0,30),String(p.ref||'').slice(0,40)])}
   if(w.rcpt&&w.rcpt.seal)o.sl=w.rcpt.seal;
   if(pushCh())o.pn=pushCh();if(S.profile.showOnline!==false)o.ps=presTok();
   await menuRpc('sign_offer',{p_tok:w.tok,p_secret:w.sec,p_doc:await E2E.encText(w.ek,JSON.stringify(o))})}
@@ -3110,20 +3124,20 @@ function wpPayPop(id){const w=S.wpays[id];if(!w)return;const c=wpCalc(w),pt=wpPa
    <button class="mi" data-act="wpCopyAmt" data-id="${id}" data-keep="1">⧉ ${rt('Copiar monto ','Copy amount ')}${money(c.total)}</button>
    <button class="mi" data-act="wpPaidAsk" data-id="${id}" style="font-weight:700;color:var(--accent)">✓ ${rt('Ya le pagué','I paid them')}</button>
    <button class="mi" data-act="closeMore">${t('cancel')}</button>`)}
-function wpPaidPop(id){const w=S.wpays[id];if(!w)return;const c=wpCalc(w),pt=wpPayTarget(w);
-  setTimeout(()=>popCard(`<div style="padding:16px 18px"><b style="font-size:17px">✓ ${rt('Anotar el pago','Record the payment')}</b>
-   <div class="grid2" style="margin-top:12px"><div class="field"><label for="wpp-a">${t('amount')}</label><input class="in num" id="wpp-a" type="number" step="0.01" inputmode="decimal" value="${c.total.toFixed(2)}"></div><div class="field"><label for="wpp-d">${t('date')}</label><input class="in" id="wpp-d" type="date" value="${todayISO()}"></div></div>
+function wpPaidPop(id){const w=S.wpays[id];if(!w)return;const c=wpCalc(w),pt=wpPayTarget(w),pd=wpPaidAmt(w),left=wpLeft(w);
+  setTimeout(()=>popCard(`<div style="padding:16px 18px"><b style="font-size:17px">✓ ${pd>0?rt('Anotar otro abono','Record another payment'):rt('Anotar pago o abono','Record a payment')}</b>
+   ${pd>0?`<p class="small" style="margin:6px 0 0">${rt('Total ','Total ')+money(c.total)} · ${rt('Ya pagaste ','Paid so far ')+money(pd)} · <b>${rt('Falta ','Left ')+money(left)}</b></p>`:`<p class="small" style="margin:6px 0 0">${rt('Si le pagas en partes, pon solo lo de este pago. La app lleva la cuenta.','If you pay in parts, enter just this payment. The app keeps count.')}</p>`}
+   <div class="grid2" style="margin-top:12px"><div class="field"><label for="wpp-a">${t('amount')}</label><input class="in num" id="wpp-a" type="number" step="0.01" inputmode="decimal" value="${(left>0?left:c.total).toFixed(2)}"></div><div class="field"><label for="wpp-d">${t('date')}</label><input class="in" id="wpp-d" type="date" value="${todayISO()}"></div></div>
    <div class="field"><label for="wpp-m">${rt('Cómo le pagaste','How you paid')}</label><select class="in" id="wpp-m">${Object.keys(WPM).map(k=>`<option value="${k}" ${pt&&pt.m===k?'selected':''}>${esc(wpmName(k))}</option>`).join('')}</select></div>
-   <div class="field"><label for="wpp-r">${rt('Número de confirmación (opcional)','Confirmation number (optional)')}</label><input class="in" id="wpp-r" maxlength="60"></div>
+   <div class="field"><label for="wpp-r">${rt('Número de cheque o confirmación (opcional)','Check or confirmation number (optional)')}</label><input class="in" id="wpp-r" maxlength="60"></div>
    <button class="btn primary" data-act="wpPaidSave" data-id="${id}">${rt('Guardar pago','Save payment')}</button></div>`),30)}
 function wpMarkPaid(id){const w=S.wpays[id];if(!w)return;const a=r2(+$('#wpp-a').value);if(!(a>0)){toast(t('amount'));return false}
-  const m=$('#wpp-m').value,d=$('#wpp-d').value||todayISO();w.paid={amt:a,date:d,m:wpmName(m),mk:m,ref:$('#wpp-r').value.trim().slice(0,60),at:Date.now()};
-  /* the payment goes to Expenses as labor, so job profit and My money include it */
-  const eid=w.expenseId&&S.expenses[w.expenseId]?w.expenseId:uid();w.expenseId=eid;
-  S.expenses[eid]={...(S.expenses[eid]||{}),id:eid,date:d,vendor:wpName(w),category:'crew',amount:a,jobId:w.jobId||'',note:'WP-'+w.num+' · '+w.paid.m+(w.paid.ref?' · '+w.paid.ref:''),wpId:w.id,updatedAt:Date.now()};
-  wpTouch(w);commit();wpSync(w);redrawSheet();
-  toast(rt('Pago guardado','Payment saved'));
-  if(w.tok&&!w.rcpt)setTimeout(()=>wpSendLink(id),400);return true}
+  const m=$('#wpp-m').value,d=$('#wpp-d').value||todayISO();const ps=wpPays(w).slice();const p={id:uid(),amt:a,date:d,m:wpmName(m),mk:m,ref:$('#wpp-r').value.trim().slice(0,60),at:Date.now()};
+  ps.push(p);w.pays=ps;wpPayExpense(w,p,ps.length-1);wpFix(w);wpTouch(w);commit();wpSync(w);redrawSheet();
+  const left=wpLeft(w);toast(left>0.005?rt('Abono guardado · falta ','Payment saved · left ')+money(left):rt('Pagado completo','Fully paid'));
+  if(w.paid&&w.tok&&!w.rcpt)setTimeout(()=>wpSendLink(id),400);return true}
+function wpRemovePay(id,pid){const w=S.wpays[id];if(!w||w.rcpt)return;const ps=wpPays(w).slice();const k=ps.findIndex(p=>p.id===pid);if(k<0)return;const p=ps[k];
+  if(p.eid&&S.expenses[p.eid]&&S.expenses[p.eid].wpId===w.id)delete S.expenses[p.eid];ps.splice(k,1);w.pays=ps;wpFix(w);wpTouch(w);commit();wpSync(w);redrawSheet()}
 
 /* answers from the worker's link */
 const wpPulling={};
@@ -3145,8 +3159,8 @@ async function wpPull(w){if(!w||!w.tok||!menuCloudOK()||wpPulling[w.id])return;c
 function wpPullAll(){Object.values(S.wpays||{}).filter(w=>w.tok&&((!w.reply&&!w.paid)||(w.paid&&!w.rcpt))).slice(0,25).forEach(wpPull)}
 
 /* yearly totals per worker (for the 1099 or your accountant) */
-function wpYearData(yr){const m={};wpList().filter(w=>w.paid&&String(w.paid.date).slice(0,4)===yr).forEach(w=>{const k=w.workerId||wpName(w);const wk=S.workers[w.workerId]||{};m[k]=m[k]||{name:wpName(w),phone:wk.phone||'',pay:wk.payout?wpmName(wk.payout.m):'',n:0,total:0};m[k].n++;m[k].total=r2(m[k].total+(+w.paid.amt||0))});return Object.values(m).sort((a,b)=>b.total-a.total)}
-function wpYearPop(yr){yr=yr||todayISO().slice(0,4);const rows=wpYearData(yr),ys=[...new Set(wpList().filter(w=>w.paid).map(w=>String(w.paid.date).slice(0,4)))].sort().reverse();
+function wpYearData(yr){const m={};wpList().forEach(w=>{const a=wpPaidIn(w,yr);if(!(a>0))return;const k=w.workerId||wpName(w);const wk=S.workers[w.workerId]||{};m[k]=m[k]||{name:wpName(w),phone:wk.phone||'',pay:wk.payout?wpmName(wk.payout.m):'',n:0,total:0};m[k].n+=wpPays(w).filter(p=>String(p.date).slice(0,4)===yr).length;m[k].total=r2(m[k].total+a)});return Object.values(m).sort((a,b)=>b.total-a.total)}
+function wpYearPop(yr){yr=yr||todayISO().slice(0,4);const rows=wpYearData(yr),ys=[...new Set(wpList().flatMap(w=>wpPays(w).map(p=>String(p.date).slice(0,4))))].sort().reverse();
   popCard(`<div style="padding:16px 18px"><b style="font-size:17px">📊 ${rt('Pagado por trabajador · ','Paid per worker · ')+yr}</b>
    ${ys.length>1?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${ys.map(y=>`<button class="btn" style="min-height:34px;padding:0 12px;width:auto${y===yr?';border-color:var(--accent);color:var(--accent)':''}" data-act="wpYear" data-v="${y}" data-keep="1">${y}</button>`).join('')}</div>`:''}
    ${rows.length?`<div style="margin-top:10px">${rows.map(r=>`<div class="kv"><span>${esc(r.name)}<br><span class="small">${r.n} ${rt('pago(s)','payment(s)')}${r.pay?' · '+esc(r.pay):''}</span></span><span class="num">${money(r.total)}</span></div>`).join('')}<div class="tot"><span>${t('total')}</span><span>${money(rows.reduce((s,r)=>s+r.total,0))}</span></div></div>
@@ -3188,11 +3202,11 @@ Object.assign(A,{
     if(WE.wphone)wk.phone=WE.wphone.slice(0,30);wk.updatedAt=Date.now();
     const isNew=WE._new;delete WE._new;WE.workerId=wk.id;delete WE.wphone;
     if(isNew){WE.num=+S.profile.nextWp||1001;S.profile.nextWp=WE.num+1}
-    wpTouch(WE);S.wpays[WE.id]=WE;const id=WE.id,w=WE;WE=null;closeSheet();commit();if(w.tok)wpSync(w);
+    if(Array.isArray(WE.pays)||WE.paid)wpFix(WE);wpTouch(WE);S.wpays[WE.id]=WE;const id=WE.id,w=WE;WE=null;closeSheet();commit();if(w.tok)wpSync(w);
     toast(t('saved'));if(isNew)showSheet(wpDetail(id))},
   wpAskDel:e=>{const id=e.dataset.id||(stack.length&&WE&&WE.id);if(e.dataset.pop){setTimeout(()=>popCard(`<div style="padding:16px 18px"><b>${t('confirmDel')}</b></div><button class="mi bad" data-act="wpDel" data-id="${id}">${t('yesDel')}</button><button class="mi" data-act="closeMore">${t('cancel')}</button>`),30);return}
     $('#delZone').innerHTML=`<div class="confirm"><p style="margin:0 0 10px">${t('confirmDel')}</p><div class="btns" style="margin:0"><button class="btn" data-act="back0">${t('cancel')}</button><button class="btn bad" data-act="wpDel" data-id="${WE.id}">${t('yesDel')}</button></div></div>`},
-  wpDel:e=>{const id=e.dataset.id,w=S.wpays[id];if(!w)return;if(w.expenseId&&S.expenses[w.expenseId]&&S.expenses[w.expenseId].wpId===id)delete S.expenses[w.expenseId];delete S.wpays[id];WE=null;
+  wpDel:e=>{const id=e.dataset.id,w=S.wpays[id];if(!w)return;if(w.expenseId&&S.expenses[w.expenseId]&&S.expenses[w.expenseId].wpId===id)delete S.expenses[w.expenseId];wpPays(w).forEach(p=>{if(p.eid&&S.expenses[p.eid]&&S.expenses[p.eid].wpId===id)delete S.expenses[p.eid]});delete S.wpays[id];WE=null;
     while(stack.length&&stack[stack.length-1]&&!stack[stack.length-1].live)stack.pop();closeSheet();commit()},
   wpSend:e=>wpSendLink(e.dataset.id),
   wpShare:async e=>{const w=S.wpays[e.dataset.id];if(!w)return;const l=wpLink(w),txt=WP_TXT[w.id]||'';try{if(navigator.share){await navigator.share({title:'WP-'+w.num,text:txt,url:l});return}}catch(x){if(x&&x.name==='AbortError')return}try{await navigator.clipboard.writeText(txt+l);toast(rt('Link copiado','Link copied'))}catch(x){}},
@@ -3203,7 +3217,9 @@ Object.assign(A,{
   wpCopyTo:async e=>{const w=S.wpays[e.dataset.id],pt=w&&wpPayTarget(w);if(!pt)return;try{await navigator.clipboard.writeText(pt.v);toast(rt('Copiado','Copied'))}catch(x){}},
   wpPaidAsk:e=>wpPaidPop(e.dataset.id),
   wpPaidSave:e=>{if(wpMarkPaid(e.dataset.id)===false)setTimeout(()=>wpPaidPop(e.dataset.id),40)},
-  wpUnpay:e=>{const w=S.wpays[e.dataset.id];if(!w||w.rcpt)return;if(w.expenseId&&S.expenses[w.expenseId]&&S.expenses[w.expenseId].wpId===w.id)delete S.expenses[w.expenseId];delete w.expenseId;delete w.paid;wpTouch(w);commit();wpSync(w);redrawSheet()},
+  wpUnpay:e=>{const w=S.wpays[e.dataset.id];if(!w||w.rcpt)return;const ps=wpPays(w);if(ps.length)wpRemovePay(w.id,ps[ps.length-1].id)},
+  wpPayDel:e=>{const w=S.wpays[e.dataset.id];if(!w)return;const p=wpPays(w).find(x=>x.id===e.dataset.p);if(!p)return;popCard(`<div style="padding:16px 18px"><b>${rt('¿Quitar el abono de ','Remove the payment of ')+money(p.amt)}?</b><p class="small" style="margin:6px 0 0">${esc(fdate(p.date))} · ${esc(p.m||'')}</p><div class="btns" style="margin-top:12px"><button class="btn" data-act="closeMore">${t('cancel')}</button><button class="btn bad" data-act="wpPayDelDo" data-id="${w.id}" data-p="${p.id}">${rt('Quitar','Remove')}</button></div></div>`)},
+  wpPayDelDo:e=>wpRemovePay(e.dataset.id,e.dataset.p),
   wpRelink:e=>{const w=S.wpays[e.dataset.id];if(!w)return;w.r1=newTok();delete w.reply;w.extras=(w.extras||[]).filter(x=>x.by!=='worker'||x.st==='ok');wpTouch(w);commit();wpSendLink(w.id)},
   wpDup:e=>{const w=S.wpays[e.dataset.id];if(!w)return;const n={id:uid(),date:todayISO(),workerId:w.workerId,jobId:w.jobId,addr:w.addr,items:JSON.parse(JSON.stringify(w.items||[])),extras:[],note:w.note||'',num:+S.profile.nextWp||1001};S.profile.nextWp=n.num+1;wpTouch(n);S.wpays[n.id]=n;commit();showSheet(wpDetail(n.id))},
   wpMore:e=>wpMorePop(e.dataset.id),
@@ -3211,7 +3227,7 @@ Object.assign(A,{
   wpYearCsv:e=>{const yr=e.dataset.v||todayISO().slice(0,4),rows=wpYearData(yr);const csv=[['Worker','Phone','Payout method','Payments','Total paid '+yr]].concat(rows.map(r=>[r.name,r.phone,r.pay,r.n,r.total.toFixed(2)])).map(r=>r.map(csvCell).join(',')).join('\n');downloadBlob('worker-payments-'+yr+'.csv',new Blob(['\ufeff'+csv],{type:'text/csv'}))}
 });
 
-function wpOwe(){return Object.values(S.wpays||{}).filter(w=>!w.paid).reduce((s,w)=>s+wpCalc(w).total,0)}
+function wpOwe(){return Object.values(S.wpays||{}).reduce((s,w)=>s+wpLeft(w),0)}
 window.addEventListener("pageshow",()=>render());
 window.addEventListener("storage",e=>{if(e.key===LKEY&&!D){load();render()}});
 load();
