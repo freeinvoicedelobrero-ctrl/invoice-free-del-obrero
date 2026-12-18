@@ -263,7 +263,7 @@ button.card:active{transform:perspective(600px) rotateX(6deg) rotateY(-4deg) tra
 <body>
 <div id="welcome" hidden></div>
 <div id="appShell" hidden>
-  <header class="top"><div class="wrap"><h1 id="title">Home</h1><button class="iconbtn bellbtn" data-act="alerts" id="bellBtn" aria-label="Alerts"></button><button class="iconbtn" data-act="lang" id="langBtn" aria-label="Language">EN</button></div></header>
+  <header class="top"><div class="wrap"><h1 id="title">Home</h1><button class="iconbtn" data-act="gsearch" id="searchBtn" aria-label="Search"></button><button class="iconbtn bellbtn" data-act="alerts" id="bellBtn" aria-label="Alerts"></button><button class="iconbtn" data-act="lang" id="langBtn" aria-label="Language">EN</button></div></header>
   <main id="main"><div class="wrap" id="view"></div></main>
   <div class="totalbar" id="totalbar" hidden><div class="wrap"><span id="totalLbl">Total</span><span class="num" id="totalVal"></span></div></div>
   <button class="fab" id="fab" data-act="fab" aria-label="New"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -499,6 +499,7 @@ function render(){
   if(showWelcome){w.hidden=false;shell.hidden=true;w.innerHTML=renderWelcome();return}
   w.hidden=true;shell.hidden=false;
   paintBell();
+  {const sb=$('#searchBtn');if(sb){sb.innerHTML=ic('search');sb.setAttribute('aria-label',rt('Buscar en todo','Search everything'))}}
   $('#langBtn').innerHTML=`<span class="lp${lang==='en'?' on':''}">EN</span><span class="lp${lang==='es'?' on':''}">ES</span>`;
   const tabs=['home','clients','invoices','estimates','more'];
   $('#tabs').innerHTML=tabs.map(k=>`<button class="tab" data-act="tab" data-v="${k}" ${k===tab?'aria-current="page"':''}>${ic(k,1.9)}<span>${t(k)}</span></button>`).join('');
@@ -573,7 +574,7 @@ function vInvoices(){
   ${invTab==='unpaid'?`<div class="chips">${chips.map(([k,l])=>`<button class="chip" data-act="filter" data-v="${k}" aria-pressed="${filter===k}">${t(l)}</button>`).join('')}</div>`:'<div style="height:10px"></div>'}
   ${list.length?`<div class="list">${list.map(d=>docRow(d)).join('')}</div>`:(invoicesAll().length?`<div class="empty">${t('noData')}</div>`:emptyBox(t('noInvoices'),t('noInvoicesSub'),'newInvoice',t('newInvoice')))}`;
 }
-function applyQuery(list,q){q=(q||'').trim().toLowerCase();if(!q)return list;return list.filter(d=>{const j=jobOf(d);return (clientName(d.clientId)+' '+d.number+' '+(j?j.name+' '+j.address:'')).toLowerCase().includes(q)})}
+function applyQuery(list,q){q=(q||'').trim();if(!q)return list;const toks=cpNorm(q).split(/\s+/).filter(Boolean),amt=gsAmounts(q);return list.filter(d=>{const j=jobOf(d),c=S.clients[d.clientId]||{},ps=d.payments||[];const txt=gsText([clientName(d.clientId),c.contact,d.number,j&&j.name,j&&j.address,d.notes,payRef(d),...(d.items||[]).map(i=>i.desc),...ps.map(p=>[p.method,p.ref,p.note].join(' '))]);if(toks.every(tk=>txt.includes(tk)))return true;if(amt!=null){const cl=calc(d);return [cl.total,cl.balance,...ps.map(p=>+p.amount)].some(a=>Math.abs((+a||0)-amt)<0.005)}return false})}
 function vEstimates(){const list=estimatesAll().sort(byNumDesc);return list.length?`<div class="list" style="margin-top:14px">${list.map(d=>docRow(d,{showJob:true})).join('')}</div>`:emptyBox(t('noEstimates'),t('noEstimatesSub'),'newEstimate',t('newEstimate'))}
 function clientTotals(id){const ds=invoicesAll().filter(d=>d.clientId===id);let inv=0,paid=0,owed=0;ds.forEach(d=>{const c=calc(d);inv+=c.total;paid+=c.paid;owed+=Math.max(0,c.balance)});return {count:ds.length,inv,paid,owed}}
 function vClients(){
@@ -839,6 +840,38 @@ function pickClientPop(){
   q.addEventListener('input',()=>{l.innerHTML=cpRows(q.value);l.scrollTop=0});
   q.addEventListener('keydown',e=>{if(e.key==='Enter'){const f=l.querySelector('[data-act=pickClientSet]');if(f){e.preventDefault();f.click()}}});
   setTimeout(()=>q.focus(),60)}
+/* 🔍 Search everything, on this phone only (nothing is sent anywhere): invoices, estimates, clients, jobs, worker payments,
+   workers and expenses — every word, check numbers, notes and amounts. Words can be in any order; accents and double letters do not matter. */
+function gsText(parts){return cpNorm(parts.filter(x=>x!=null&&x!=='').join(' \u2022 '))}
+function gsAmounts(q){const m=String(q).replace(/[$,\s]/g,'');return /^\d+(\.\d{1,2})?$/.test(m)&&m.length>=2?+m:null}
+function gsIndex(){const out=[];
+  Object.values(S.docs).forEach(d=>{const c=S.clients[d.clientId]||{},j=jobOf(d),cl=calc(d),ps=d.payments||[];
+    out.push({k:'doc',id:d.id,t:(d.kind==='estimate'?rt('Presupuesto #','Estimate #'):rt('Factura #','Invoice #'))+d.number+' · '+(c.name||''),s:fdate(d.date)+' · '+money(cl.total),
+      txt:gsText([d.kind==='estimate'?'estimate presupuesto':'invoice factura',d.number,c.name,c.contact,j&&j.name,j&&j.address,d.notes,payRef(d),...(d.items||[]).map(i=>i.desc),...ps.map(p=>[p.method,p.ref,p.note].join(' '))]),
+      lines:[...(d.items||[]).map(i=>i.desc),d.notes,...ps.map(p=>[p.method,p.ref,p.note,money(p.amount)].filter(Boolean).join(' · '))],amts:[cl.total,cl.balance,...ps.map(p=>+p.amount)],date:d.date})});
+  Object.values(S.clients).forEach(c=>out.push({k:'client',id:c.id,t:c.name,s:[c.contact,fmtPhone(c.mobile)].filter(Boolean).join(' · '),txt:gsText([c.name,c.contact,c.mobile,String(c.mobile||'').replace(/\D/g,''),...(c.emails||[]),c.address,c.notes]),lines:[c.contact,c.address,...(c.emails||[]),c.notes]}));
+  Object.values(S.jobs).forEach(j=>out.push({k:'job',id:j.id,t:'📁 '+j.name,s:[clientName(j.clientId),j.address].filter(Boolean).join(' · '),txt:gsText([j.name,j.address,clientName(j.clientId),...(j.log||[]).map(e=>e.text)]),lines:[j.address,...(j.log||[]).map(e=>e.text)]}));
+  Object.values(S.wpays||{}).forEach(w=>{const ps=wpPays(w);out.push({k:'wp',id:w.id,t:'WP-'+w.num+' · '+wpName(w),s:fdate(w.date)+' · '+money(wpCalc(w).total),txt:gsText(['wp-'+w.num,'wp'+w.num,wpName(w),(wpJob(w)||{}).name,w.addr,w.note,...(w.items||[]).map(i=>i.desc),...(w.extras||[]).map(x=>x.desc),...ps.map(p=>[p.m,p.ref].join(' '))]),
+    lines:[...(w.items||[]).map(i=>i.desc),w.note,...ps.map(p=>[p.m,p.ref,money(p.amt)].filter(Boolean).join(' · '))],amts:[wpCalc(w).total,...ps.map(p=>+p.amt)],date:w.date})});
+  Object.values(S.workers||{}).forEach(k=>out.push({k:'worker',id:k.id,t:(typeof wkIco==='function'?wkIco(k):'👷')+' '+k.name,s:[k.contact,fmtPhone(k.phone)].filter(Boolean).join(' · '),txt:gsText([k.name,k.contact,k.phone,String(k.phone||'').replace(/\D/g,''),k.email,k.payout&&k.payout.v]),lines:[k.contact,k.email]}));
+  Object.values(S.expenses||{}).forEach(x=>out.push({k:'exp',id:x.id,t:'💸 '+(x.vendor||catLabel(x.category)),s:fdate(x.date)+' · '+money(x.amount)+' · '+catLabel(x.category),txt:gsText([x.vendor,x.note,catLabel(x.category),(S.jobs[x.jobId]||{}).name]),lines:[x.note],amts:[+x.amount],date:x.date}));
+  return out}
+const GS_GROUPS=[['doc',['Facturas y presupuestos','Invoices and estimates']],['client',['Clientes','Clients']],['job',['Trabajos','Jobs']],['wp',['Pagos a trabajadores','Worker payments']],['worker',['Equipo','Team']],['exp',['Gastos','Expenses']]];
+let GS_IDX=null,GS_AT=0;
+function gsRun(q){q=String(q||'').trim();if(!q)return [];if(!GS_IDX||Date.now()-GS_AT>5000){GS_IDX=gsIndex();GS_AT=Date.now()}
+  const toks=cpNorm(q).split(/\s+/).filter(Boolean),amt=gsAmounts(q);
+  return GS_IDX.map(r=>{let hit=toks.every(tk=>r.txt.includes(tk)),byAmt=false;if(!hit&&amt!=null&&(r.amts||[]).some(a=>Math.abs((+a||0)-amt)<0.005)){hit=true;byAmt=true}if(!hit)return null;
+    const line=byAmt?'':(r.lines||[]).filter(Boolean).find(l=>toks.some(tk=>cpNorm(l).includes(tk)))||'';
+    const score=(cpNorm(r.t).includes(toks[0])?0:1)+(byAmt?0:0);return {...r,line,score}}).filter(Boolean)
+    .sort((a,b)=>a.score-b.score||String(b.date||'').localeCompare(String(a.date||'')))}
+function gsRows(q){const rs=gsRun(q);if(!String(q||'').trim())return `<p class="small" style="padding:12px 18px;margin:0">${rt('Escribe un nombre, una dirección, lo que se hizo, un # de cheque o un monto. Busca en todo, solo en tu teléfono.','Type a name, an address, the work, a check # or an amount. It searches everything, only on your phone.')}</p>`;
+  if(!rs.length)return `<p class="small" style="padding:12px 18px;margin:0">${rt('Nada encontrado.','Nothing found.')}</p>`;
+  return GS_GROUPS.map(([k,l])=>{const g=rs.filter(r=>r.k===k).slice(0,8);if(!g.length)return '';const more=rs.filter(r=>r.k===k).length-g.length;
+    return `<div class="cph">${rt(l[0],l[1])} (${rs.filter(r=>r.k===k).length})</div>`+g.map(r=>`<button class="mi cpr" data-act="gsOpen" data-k="${k}" data-id="${esc(r.id)}"><b>${esc(r.t)}</b><small>${esc([r.s,r.line&&r.line.length>90?r.line.slice(0,90)+'…':r.line].filter(Boolean).join(' · '))}</small></button>`).join('')+(more>0?`<p class="small" style="padding:2px 18px 6px;margin:0">+${more} ${rt('más · escribe más palabras','more · type more words')}</p>`:'')}).join('')}
+function gsPop(){GS_IDX=null;popCard(`<div class="cpbox"><div class="cps">${ic('search')}<input id="gsq" type="search" class="in" placeholder="${rt('Buscar en todo…','Search everything…')}" autocomplete="off" enterkeyhint="search"></div><div id="cpl">${gsRows('')}</div><p class="small" style="padding:8px 18px;margin:0;border-top:1px solid var(--line)">🔒 ${rt('Busca solo en tu teléfono. Nada sale de aquí.','Searches only on your phone. Nothing leaves it.')}</p></div>`);
+  const w=document.getElementById('morePop');w.classList.add('cptop');const q=document.getElementById('gsq'),l=document.getElementById('cpl');let tm=0;
+  q.addEventListener('input',()=>{clearTimeout(tm);tm=setTimeout(()=>{l.innerHTML=gsRows(q.value);l.scrollTop=0},120)});
+  q.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const f=l.querySelector('[data-act=gsOpen]');if(f)f.click()}});setTimeout(()=>q.focus(),60)}
 function docMore(id){const d=S.docs[id];if(!d)return;const c=calc(d),isEst=d.kind==='estimate',p=S.profile;const [prim]=docPrimary(d);
   const it=(act,label,extra)=>`<button class="mi" data-act="${act}" data-id="${id}"${extra||''}>${label}</button>`;
   const rows=[prim!=='openSend'&&d.sent?it('openSend',t('tab_send')):'',
@@ -1047,13 +1080,17 @@ function linkOpenExtra(){const pf=LX;LX=null;if(!pf)return;closeMore();
   const all=Object.values(S.workers||{}),ln=pf.name.toLowerCase();const k=all.find(x=>x.name.toLowerCase()===ln&&(!pf.type||wkType(x)===pf.type))||all.find(x=>x.name.toLowerCase()===ln);
   showSheet(wpEditor({id:uid(),date:pf.date,workerId:k?k.id:'',wname:k?k.name:pf.name,wphone:(k&&k.phone)||pf.phone||'',wtype:k?wkType(k):(pf.type||''),jobId:pf.job?pf.job.id:'',addr:pf.job?pf.job.address||'':'',items:pf.items.length?pf.items:[{desc:'',qty:1,unit:'',rate:''}],extras:[],note:pf.note,_new:true}))}
 let LP=null;
+function linkSimilar(name){const n=cpNorm(name).trim();if(n.length<3)return [];const first=n.split(/\s+/)[0];
+  return Object.values(S.clients).filter(c=>{const a=cpNorm(c.name);if(a===n)return false;return a.includes(n)||n.includes(a)||(first.length>3&&a.split(/\s+/)[0]===first)}).slice(0,3)}
 function linkAsk(pf){LP=pf;const isEst=pf.kind==='estimate';const tot=pf.items.reduce((s,i)=>s+i.qty*i.rate,0);
   popCard(`<div style="padding:16px 18px"><b>🔗 ${isEst?rt('Un link quiere empezar un presupuesto','A link wants to start an estimate'):rt('Un link quiere empezar una factura','A link wants to start an invoice')}</b>
   <p class="small" style="margin:8px 0 4px">${pf.c.name?rt('Cliente: ','Client: ')+esc(pf.c.name)+'<br>':''}${pf.items.map(i=>esc(i.desc||'—')+' × '+esc(String(i.qty))+' · '+esc(money(i.rate))).slice(0,6).join('<br>')}${pf.items.length>6?'<br>…':''}${pf.items.length?'<br><b>'+rt('Total aprox.: ','About: ')+esc(money(tot))+'</b>':''}${pf.items.some(i=>!i.rate)?'<br><span style="color:#f5a524">⚠️ '+rt('Algún renglón no trae precio. Revísalo antes de guardar.','A line has no price. Check it before saving.')+'</span>':''}</p>
   <p class="small" style="opacity:.8">${rt('Se abre como borrador. No se guarda nada hasta que tú le des Guardar.','It opens as a draft. Nothing is saved until you press Save.')}</p>
-  <div class="btns" style="margin-top:10px"><button class="btn" data-act="linkNo">${t('cancel')}</button><button class="btn primary" data-act="linkYes">${rt('Abrir borrador','Open draft')}</button></div></div>`)}
+  ${(()=>{const exact=pf.c.name&&Object.values(S.clients).some(x=>(x.name||'').trim().toLowerCase()===pf.c.name.toLowerCase());const sim=pf.c.name&&!exact?linkSimilar(pf.c.name):[];
+    if(!sim.length)return `<div class="btns" style="margin-top:10px"><button class="btn" data-act="linkNo">${t('cancel')}</button><button class="btn primary" data-act="linkYes">${rt('Abrir borrador','Open draft')}</button></div></div>`;
+    return `<p style="margin:10px 0 6px;font-weight:700">${rt('¿Es uno de tus clientes?','Is it one of your clients?')}</p>${sim.map(c=>`<button class="btn primary" style="margin-bottom:8px" data-act="linkYes" data-id="${c.id}">✓ ${esc(c.name)}</button>`).join('')}<button class="btn" style="margin-bottom:8px" data-act="linkYes" data-id="new">+ ${rt('Cliente nuevo: ','New client: ')+esc(pf.c.name)}</button><button class="btn" data-act="linkNo">${t('cancel')}</button></div>`})()}`)}
 function linkOpen(){const pf=LP;LP=null;if(!pf)return;closeMore();let clientId='';
-  if(pf.c.name){const ex=Object.values(S.clients).find(x=>(x.name||'').trim().toLowerCase()===pf.c.name.toLowerCase());
+  if(pf.c.name){const ex=(pf.useId&&pf.useId!=='new'&&S.clients[pf.useId])||(pf.useId==='new'?null:Object.values(S.clients).find(x=>(x.name||'').trim().toLowerCase()===pf.c.name.toLowerCase()));
     if(ex){clientId=ex.id;let ch=false;if(pf.c.contact&&!ex.contact){ex.contact=pf.c.contact;ch=true}if(pf.c.mobile&&!ex.mobile){ex.mobile=pf.c.mobile;ch=true}if(pf.c.email&&!(ex.emails||[]).filter(Boolean).length){ex.emails=[pf.c.email];ch=true}if(pf.c.address&&!ex.address){ex.address=pf.c.address;ch=true}if(ch)commit()}
     else{const cl={id:uid(),name:pf.c.name,...(pf.c.contact?{contact:pf.c.contact}:{}),mobile:pf.c.mobile,emails:pf.c.email?[pf.c.email]:[],address:pf.c.address,notes:''};S.clients[cl.id]=cl;clientId=cl.id;commit()}}
   const preset={clientId};if(pf.items.length)preset.items=pf.items;if(pf.notes)preset.notes=pf.notes;if(pf.due!==null)preset.dueDays=pf.due;
@@ -2608,7 +2645,7 @@ const A={
   filterTo:e=>{tab='invoices';invTab='unpaid';filter=e.dataset.v;query='';render()},
   back:()=>closeSheet(),
   newInvoice:()=>openEditor(newDoc('invoice')),
-  linkYes:()=>linkOpen(),
+  linkYes:e=>{if(LP&&e&&e.dataset&&e.dataset.id)LP.useId=e.dataset.id;linkOpen()},
   moneyOpen:()=>{closeMore();moneyRange='month';showSheet(moneySheet())},
   moneyRange:e=>{moneyRange=e.dataset.v;redrawSheet()},
   moneyTax:()=>moneyTaxCsv(),
@@ -2680,6 +2717,8 @@ For each line repeat all 4: item, qty, unit, price, in that order. type=sub for 
   useSaved:e=>{const s=S.saved[e.dataset.id];closeSheet();const empty=D.items.length===1&&!D.items[0].desc&&!+D.items[0].rate;if(empty)D.items=[];D.items.push({desc:s.desc,qty:1,unit:s.unit||'',rate:+s.rate||0});redrawSheet()},
   discType:e=>{D.discountType=e.dataset.v;redrawSheet()},
   pickClient:()=>pickClientPop(),
+  gsearch:()=>gsPop(),
+  gsOpen:e=>{const k=e.dataset.k,id=e.dataset.id;setTimeout(()=>{if(k==='doc')A.openDoc({dataset:{id}});else if(k==='client')showSheet(clientDetail(id));else if(k==='job')A.jobFile({dataset:{id}});else if(k==='wp')showSheet(wpDetail(id));else if(k==='worker')A.wkFile({dataset:{id}});else if(k==='exp')A.editExpense({dataset:{id}})},20)},
   pickClientSet:e=>{if(!D)return;if(D.clientId!==e.dataset.id){D.clientId=e.dataset.id;D.jobId='';NJ=null}redrawSheet()},
   pickClientNew:()=>{const q=(document.getElementById('cpq')||{}).value||'';openClientEditor({id:uid(),name:q.trim().slice(0,80),mobile:'',emails:[''],address:'',notes:'',_new:true},c=>{if(D){D.clientId=c.id;D.jobId='';NJ=null}})},
   newClientFromEditor:()=>{openClientEditor(null,c=>{if(D){D.clientId=c.id;D.jobId='';NJ=null}})},
