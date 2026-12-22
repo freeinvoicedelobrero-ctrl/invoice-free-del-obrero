@@ -221,6 +221,44 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
      .catch(function(e){status.remove();if(e==='canon')showResult({cls:'bad',title:T.bad,sub:T.badSub,tx:tx,net:net,h:h});else showResult({cls:'warn',title:T.err,sub:T.errSub,tx:tx,net:net,h:h})});
   }
 
+  /* Mode 3: a proof file from the daily seal. One BSV transaction holds the Merkle root of a whole day of records;
+     the file carries the record, its random salt and its path to that root. Everything is recomputed here. */
+  function pairHex(a,b){var u=new Uint8Array(64);for(var i=0;i<32;i++){u[i]=parseInt(a.substr(i*2,2),16);u[32+i]=parseInt(b.substr(i*2,2),16)}return crypto.subtle.digest('SHA-256',u).then(hex)}
+  function proofCard(){var c=el('div','card');c.id='proofCard';
+    c.appendChild(el('p','big',es?'¿Te mandaron un archivo de prueba?':'Got a proof file?'));
+    c.appendChild(el('p','small',es?'Factura, pago a trabajador, gasto o nota de la bitácora sellada en el sello diario (archivo .json).':'An invoice, worker payment, expense or job log note from the daily seal (.json file).'));
+    var inp=el('input');inp.type='file';inp.accept='.json,application/json';inp.style.cssText='padding:10px 12px';c.appendChild(inp);
+    var msg=el('p','small');c.appendChild(msg);app.appendChild(c);
+    inp.onchange=function(){var f=inp.files&&inp.files[0];if(!f)return;msg.textContent=T.checking;
+      f.text().then(function(t){var o=JSON.parse(t);return verifyProof(o)}).catch(function(){msg.textContent=es?'Este archivo no es una prueba válida.':'This file is not a valid proof.'})}}
+  function verifyProof(o){
+    var H=function(x){return /^[0-9a-f]{64}$/.test(x||'')};
+    if(!o||o.v!=='obrero-proof-1'||typeof o.c!=='string'||typeof o.k!=='string'||typeof o.n!=='string'||!H(o.root)||!H(o.txid)||!Array.isArray(o.path))throw 'bad';
+    var n=o.net==='main'?'main':'test';
+    return sha(JSON.stringify(['obrero-rec-1',o.k,o.n,o.c])).then(function(leaf){
+      var p=Promise.resolve(leaf);
+      o.path.forEach(function(st){p=p.then(function(h){if(!st||!H(st[1]))throw 'bad';return st[0]==='L'?pairHex(st[1],h):pairHex(h,st[1])})});
+      return p}).then(function(root){
+      app.textContent='';app.appendChild(el('h1',null,es?'Verificar prueba':'Verify proof'));
+      if(root!==o.root)return showProof(o,{cls:'bad',title:T.bad,sub:es?'Los datos del archivo fueron cambiados: no llegan a la huella sellada.':'The file data was changed: it does not lead to the sealed fingerprint.'},n);
+      var st=el('div','card',T.checking);app.appendChild(st);
+      return checkTx(n,o.txid,['066f627265726f20'+root]).then(function(r){st.remove();
+        if(!r.ok)return showProof(o,{cls:'bad',title:T.bad,sub:T.badSub},n);
+        showProof(o,{cls:r.conf?'ok':'wait',title:r.conf?(es?'Registro verificado':'Record verified'):T.wait,sub:(es?'Este registro existía exactamente así cuando se selló en Bitcoin SV. Nadie lo pudo cambiar después.':'This record existed exactly like this when it was sealed on Bitcoin SV. Nobody could change it after.')+(r.conf?'':' '+T.waitSub),when:r.when,block:r.block,h:root},n)
+      },function(){st.remove();showProof(o,{cls:'warn',title:T.err,sub:T.errSub},n)})})}
+  function showProof(o,r,n){var d=null;try{d=JSON.parse(o.c)}catch(e){}
+    emblem({cls:r.cls,when:r.when,canon:o.from?[0,String(o.from)]:null});
+    var box=el('div','card '+r.cls);box.appendChild(el('p','big',(r.cls==='ok'||r.cls==='wait'?'✓ ':r.cls==='bad'?'✗ ':'')+r.title));if(r.sub)box.appendChild(el('p','small',r.sub));app.appendChild(box);
+    var c=el('div','card');if(o.what)c.appendChild(el('p','big',String(o.what).slice(0,80)));
+    if(o.from)c.appendChild(kv(T.from,String(o.from).slice(0,80)));if(r.when)c.appendChild(kv(T.sealedOn,r.when));
+    if(d&&typeof d==='object'){var dt=el('details');dt.appendChild(el('summary',null,es?'Ver los datos sellados':'See the sealed data'));
+      var pre=el('pre','mono');pre.style.cssText='white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto';pre.textContent=JSON.stringify(d,function(k,v){return typeof v==='string'&&/^data:/.test(v)?'[image]':v},1);dt.appendChild(pre);c.appendChild(dt)}
+    app.appendChild(c);
+    var t=el('div','card');var dt2=el('details');dt2.appendChild(el('summary',null,T.tech));dt2.appendChild(kv(es?'Raíz del día (Merkle)':'Day root (Merkle)',o.root,1));dt2.appendChild(kv(T.tx,o.txid,1));dt2.appendChild(kv(T.net,n==='main'?T.main:T.test));if(r.block)dt2.appendChild(kv(T.block,String(r.block)));
+    var a=el('a','link',T.open+' ↗');a.href=explorer(n,o.txid);a.target='_blank';a.rel='noopener';dt2.appendChild(a);t.appendChild(dt2);app.appendChild(t);
+    var again=el('a','link',es?'Verificar otro':'Verify another');again.href=location.pathname+'#proof';again.onclick=function(){location.hash='proof';location.reload();return false};app.appendChild(again);
+    app.appendChild(el('p','foot',T.foot));app.appendChild(langBtn())}
+
   /* Mode 2: type Memo + invoice # + total from the paper */
   function searchMode(){
     app.appendChild(el('p','lead',T.lead));
@@ -230,7 +268,8 @@ td{padding:6px 0;border-bottom:1px solid #1c1f24;vertical-align:top}td:last-chil
     iRef.value=q.get('r')||'';iNum.value=q.get('i')||'';iAmt.value=q.get('a')||'';
     var msg=el('p','small');f.appendChild(msg);
     var b=el('button',null,T.check);b.type='submit';f.appendChild(b);
-    app.appendChild(f);app.appendChild(el('p','foot',T.foot));app.appendChild(langBtn());
+    app.appendChild(f);proofCard();app.appendChild(el('p','foot',T.foot));app.appendChild(langBtn());
+    if(location.hash==='#proof')setTimeout(function(){var pc=document.getElementById('proofCard');if(pc)pc.scrollIntoView({block:'start'})},50);
     f.onsubmit=function(ev){ev.preventDefault();
       var ref={r:normRef(iRef.value),i:normNum(iNum.value),a:normAmt(iAmt.value)};
       if(!ref.r||!ref.i||+ref.a<=0){msg.textContent=T.fill;return}

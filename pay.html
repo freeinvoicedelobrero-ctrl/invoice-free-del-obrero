@@ -400,7 +400,9 @@ html,body{background:var(--bg)!important;color:var(--ink)}
       box.appendChild(kv(cur,money(bal)));box.appendChild(kv(pr.s||T.crypto,amt||'—'));if(px)box.appendChild(kv(T.price,money(px)+' / '+pr.s));
       if(pr.st)box.appendChild(el('p','small',T.stableNote));if(m.net)box.appendChild(el('p','note',T.sendOnly+m.net+'.'));
       if(!amt&&!pr.st&&pr.cg)box.appendChild(el('p','note',T.noPrice));
-      box.appendChild(el('div','mono',m.v));var row=el('div','row');row.appendChild(copyBtn(T.copyAddr,m.v,use));if(amt)row.appendChild(copyBtn(T.copyAmt,amt));
+      var pm=m.t==='bsv'&&/@|^\$/.test(m.v);
+      if(pm)box.appendChild(el('p','small',es?'Paymail de Bitcoin SV: escríbelo en tu wallet BSV que acepte paymail (por ejemplo HandCash) en lugar de una dirección.':'Bitcoin SV paymail: type it in a BSV wallet that accepts paymail (for example HandCash) instead of an address.'));
+      box.appendChild(el('div','mono',m.v));var row=el('div','row');row.appendChild(copyBtn(pm?(es?'Copiar paymail':'Copy paymail'):T.copyAddr,m.v,use));if(amt)row.appendChild(copyBtn(T.copyAmt,amt));
       if(u&&!/^https?:/.test(u)&&m.t!=='bsv')row.appendChild(link('btn p','👛 '+T.openWallet,function(){return u},use,false));box.appendChild(row);
       if(u&&!/^https?:/.test(u)&&m.t!=='bsv'&&!evmOK(m))box.appendChild(el('p','small',es?'En el teléfono se abre tu wallet (Exodus, Edge, Cake…) con la dirección'+(amt?' y el monto':'')+' ya puestos. Tú solo apruebas.':'On a phone your wallet (Exodus, Edge, Cake…) opens with the address'+(amt?' and amount':'')+' filled in. You just approve.'));
       if(evmOK(m))box.appendChild(evmBox(m,amt));

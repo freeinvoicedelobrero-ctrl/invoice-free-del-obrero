@@ -390,10 +390,10 @@ function rooferSVG(cls){
 
 /* ---------- state & storage ---------- */
 const DEFAULT_PROFILE={company:'',address:'',phone:'',email:'',license:'',nextInvoice:1001,nextEstimate:1001,defDue:30,payInstr:'',terms:'Thank you for your business. / Gracias por su preferencia.',lang:'',started:false,sortKey:'due',sortDir:'asc',lastBackup:''};
-const S={profile:{...DEFAULT_PROFILE},clients:{},jobs:{},docs:{},saved:{},wallet:{},expenses:{},recur:{},products:{},sales:{},workers:{},wpays:{},meta:{}};
+const S={profile:{...DEFAULT_PROFILE},clients:{},jobs:{},docs:{},saved:{},wallet:{},expenses:{},recur:{},products:{},sales:{},workers:{},wpays:{},chainB:{},chainR:{},meta:{}};
 const LKEY='invoice-free-del-obrero-v1';
 function load(){try{const r=localStorage.getItem(LKEY);if(r){const o=JSON.parse(r);for(const k of Object.keys(S)){if(o[k])S[k]=k==='profile'?{...DEFAULT_PROFILE,...o.profile}:o[k]}}}catch(e){}lang=S.profile.lang||((navigator.language||'').toLowerCase().startsWith('es')?'es':'en')}
-let saveT;function persist(){if(!window.cloudApplying){S.meta=S.meta||{};S.meta.savedAt=Date.now();if(window.cloudSchedule)window.cloudSchedule()}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){storageFullWarn()}},120)}
+let saveT;function persist(){if(!window.cloudApplying){S.meta=S.meta||{};S.meta.savedAt=Date.now();if(window.cloudSchedule)window.cloudSchedule()}if(typeof chainSoon==='function')chainSoon();clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(LKEY,JSON.stringify(S))}catch(e){storageFullWarn()}},120)}
 /* phone storage full: do not hide it in a quick toast, the last changes are not saved yet */
 let fullWarned=0;function storageFullWarn(){if(Date.now()-fullWarned<60000)return;fullWarned=Date.now();try{popCard(`<div style="padding:16px 18px"><b>⚠️ ${rt('El teléfono no tiene espacio','Phone storage is full')}</b><p class="small">${rt('Tus últimos cambios todavía no se guardaron. Descarga un respaldo ahora y libera espacio (borra fotos o facturas viejas).','Your latest changes are not saved yet. Download a backup now, then free up space (delete old photos or invoices).')}</p><button class="btn primary" style="width:100%" data-act="exportJson">${rt('Descargar respaldo','Download backup')}</button></div>`)}catch(x){toast(t('storageFull'))}}
 function commit(){persist();render();const top=stack[stack.length-1];if(top&&top.live)redrawSheet()}
@@ -592,7 +592,7 @@ function vMore(){
   ${sec(t('secCashflow'),it('walletOpen',t('wallet'),esc(t('walletHeader')))+it('wpOpen',rt('👷 Pagos a trabajadores','👷 Worker payments'),wpOwe()?rt('Por pagar: ','To pay: ')+money(wpOwe()):rt('Paga a subs y trabajadores, con recibo firmado','Pay subs and workers, with a signed receipt')))}
   ${sec(t('secItems'),it('recurOpen',rt('Facturas recurrentes','Recurring invoices'))+it('savedItems',t('savedItems'))+it('expensesOpen',t('expenses'),expMonth?t('thisMonth')+': '+money(expMonth):''))}
   ${sec(t('secInsights'),it('moneyOpen',rt('💵 Mi dinero','💵 My money'),rt('Cuánto ganas de verdad, por trabajo','What you really earn, by job'))+it('reports',t('reports'))+it('aiOpen',rt('🤖 Usar con tu asistente de IA','🤖 Use with your AI assistant'),rt('Facturas, gastos y pagos de mano de obra con tu voz','Invoices, expenses and labor pay by voice')))}
-  ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(menuCloudOK()?it('liveToggle','🟢 '+rt('Mostrar cuando estoy en línea','Show when I am online'),S.profile.showOnline===false?rt('Apagado · tus clientes no lo ven','Off · customers do not see it'):rt('Prendido · tus clientes ven el puntito verde','On · customers see the green dot')):'')+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
+  ${sec(t('secBusiness'),(window.cloudMoreRow?window.cloudMoreRow():'')+it('settings',t('settings'),esc(S.profile.company))+(menuCloudOK()?it('chainOpen','🔗 '+rt('Sello diario en Bitcoin','Daily Bitcoin seal'),!chainOn()?rt('Apagado','Off'):chPend?rt('Esperando: ','Waiting: ')+chPend:rt('Todo sellado · nadie puede cambiar tus registros','All sealed · nobody can change your records')):'')+(menuCloudOK()?it('liveToggle','🟢 '+rt('Mostrar cuando estoy en línea','Show when I am online'),S.profile.showOnline===false?rt('Apagado · tus clientes no lo ven','Off · customers do not see it'):rt('Prendido · tus clientes ven el puntito verde','On · customers see the green dot')):'')+(lockSupported()?it('lockOpen',rt('Candado con huella o cara','App lock (fingerprint / face)'),lockCred()?rt('Activo','On'):rt('Apagado','Off')):'')+it('importExport',t('importExport'),t('lastBackup')+': '+(S.profile.lastBackup?fdate(S.profile.lastBackup):t('never'))))}
   ${sec(t('secSupport'),it('shareApp',t('shareApp'),t('shareAppSub'))+it('donateOpen',t('donate'),t('donateSub'))+it('helpOpen',t('help'))+it('aboutOpen',t('about'))+it('legalOpen',rt('Términos y privacidad','Terms & privacy'),rt('Reportar abuso','Report abuse')))}
   </div>
   <div class="group"><div class="gl">${t('language')}</div><div class="seg"><button data-act="setLang" data-v="es" aria-pressed="${lang==='es'}">Español</button><button data-act="setLang" data-v="en" aria-pressed="${lang==='en'}">English</button></div></div>
@@ -604,7 +604,7 @@ function vMore(){
 const PRESETS={
   /* crypto offered when adding a method: Bitcoin, Bitcoin SV, Hyperliquid, Monero, Pirate Chain, Solana, Ethereum. priv = private (shielded) coin */
   btc:{label:'Bitcoin',sym:'BTC',cg:'bitcoin',re:/^(bc1[ac-hj-np-z02-9]{11,71}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/},
-  bsv:{label:'Bitcoin SV (BSV)',sym:'BSV',cg:'bitcoin-cash-sv',re:/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/},
+  bsv:{label:'Bitcoin SV (BSV)',sym:'BSV',cg:'bitcoin-cash-sv',re:/^([13][a-km-zA-HJ-NP-Z1-9]{25,34}|[A-Za-z0-9._+-]{1,64}@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|\$[A-Za-z0-9_.-]{2,40})$/,hint:'1…  or paymail: you@handcash.io'},
   hype:{label:'Hyperliquid (HYPE)',sym:'HYPE',cg:'hyperliquid',re:/^0x[a-fA-F0-9]{40}$/,hint:'0x… (HyperEVM)'},
   xmr:{label:'Monero (XMR)',sym:'XMR',cg:'monero',priv:true,re:/^[48][1-9A-HJ-NP-Za-km-z]{94}$/},
   arrr:{label:'Pirate Chain (ARRR)',sym:'ARRR',cg:'pirate-chain',priv:true,re:/^zs1[02-9ac-hj-np-z]{75}$/,hint:'zs1…'},
@@ -883,6 +883,7 @@ function docMore(id){const d=S.docs[id];if(!d)return;const c=calc(d),isEst=d.kin
    isEst&&!d.accepted&&!d.convertedTo?it('accept',t('markAccepted')):'',
    isEst&&!d.convertedTo&&prim!=='convert'?it('convert',t('convert')):'',
    !isEst&&menuCloudOK()?(sealOk(d)?`<a class="mi" href="${esc(sealLink(d,true))}" target="_blank" rel="noopener">✓ ${rt('Verificar sello BSV','Verify BSV seal')}</a>`:it('sealNow',rt('Sellar en Bitcoin SV','Seal on Bitcoin SV'))):'',
+   CH_STATE['d:'+id]==='ok'?`<button class="mi" data-act="proofGet" data-k="d:${id}">🔗 ${rt('Prueba del sello diario (archivo)','Daily seal proof (file)')}</button>`:'',
    !isEst&&d.payTok&&menuCloudOK()?it('revokeAsk','🔒 '+rt('Cambiar link de pago','Change pay link')):'',
    it('copyDoc',t('copyText')),it('duplicate',t('duplicate')),
    `<button class="mi bad" data-act="docDelAsk" data-id="${id}" data-keep="1">${t('del')}</button>`];
@@ -1461,7 +1462,7 @@ function jobTeamHTML(jid){const j=S.jobs[jid];if(!j)return '';const who=teamForJ
   const head=`<div class="gl" style="margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center"><span>📋 ${rt('Bitácora del equipo','Team log')}</span>${hasTeam?`<button class="linkbtn" style="padding:0" data-act="jobTeamAsk" data-id="${jid}">👥 ${rt('Compartir','Share')}</button>`:''}</div>`;
   const whoLine=who.length?`<p class="small" style="margin:0 0 8px">👥 ${rt('Lo ven: ','Shared with: ')+who.map(k=>esc(k.name)).join(', ')}</p>`:hasTeam?'':`<p class="small" style="margin:0 0 8px">${rt('Dale acceso a alguien de tu equipo desde su archivo (👷 Pagos a trabajadores → su nombre → 🔗 Darle acceso). Así puede agregar notas, fotos y cambios aquí.','Give someone on your team access from their file (👷 Worker payments → their name → 🔗 Give access). Then they can add notes, photos and changes here.')}</p>`;
   const inv=Object.values(S.docs).filter(d=>d.jobId===jid&&d.kind!=='estimate'&&!d.void&&calc(d).balance>0.005).sort(byNumDesc)[0];
-  const rows=log.slice(0,40).map(e=>{const k=S.workers[e.by]||{};return `<div class="kv" style="align-items:flex-start"><span style="min-width:0;flex:1;text-align:left">${({note:'📝',photo:'📷',change:'🔧',edit:'✏️'})[e.kind]||'📝'} <b>${esc(k.name||'')}</b> <span class="small">${esc(new Date(e.at).toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>${e.text?`<br><span style="white-space:pre-wrap">${esc(e.text)}</span>`:''}${e.kind==='edit'?(e.ch||[]).map(c=>`<br><span class="small">${esc(teamFieldLabel(c[0]))}:</span> <s class="small">${esc(c[1]||'—')}</s> → <b>${esc(c[2]||'—')}</b>`).join('')+(e.undone?`<br><span class="small">↩ ${rt('deshecho','undone')}</span>`:`<br><button class="linkbtn" style="padding:4px 0 0" data-act="tlUndo" data-id="${jid}" data-e="${e.id}">↩ ${rt('Deshacer','Undo')}</button>`):''}${e.pid?`<br><img data-photo="${esc(e.pid)}" alt="" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}
+  const rows=log.slice(0,40).map(e=>{const k=S.workers[e.by]||{};return `<div class="kv" style="align-items:flex-start"><span style="min-width:0;flex:1;text-align:left">${({note:'📝',photo:'📷',change:'🔧',edit:'✏️'})[e.kind]||'📝'} <b>${esc(k.name||'')}</b> <span class="small">${esc(new Date(e.at).toLocaleString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}))}</span>${CH_STATE['l:'+jid+':'+e.id]==='ok'?` <button class="linkbtn" style="padding:0;display:inline" data-act="proofGet" data-k="l:${jid}:${e.id}" aria-label="${rt('Sellado en Bitcoin · prueba','Sealed on Bitcoin · proof')}">🔗</button>`:''}${e.text?`<br><span style="white-space:pre-wrap">${esc(e.text)}</span>`:''}${e.kind==='edit'?(e.ch||[]).map(c=>`<br><span class="small">${esc(teamFieldLabel(c[0]))}:</span> <s class="small">${esc(c[1]||'—')}</s> → <b>${esc(c[2]||'—')}</b>`).join('')+(e.undone?`<br><span class="small">↩ ${rt('deshecho','undone')}</span>`:`<br><button class="linkbtn" style="padding:4px 0 0" data-act="tlUndo" data-id="${jid}" data-e="${e.id}">↩ ${rt('Deshacer','Undo')}</button>`):''}${e.pid?`<br><img data-photo="${esc(e.pid)}" alt="" style="max-width:100%;border-radius:10px;margin-top:6px">`:''}
     ${e.kind==='change'&&e.amt>0?`<br><span class="small">${e.st==='ok'?'✓ '+rt('aprobado','approved')+(e.inv?' · '+rt('en factura #','on invoice #')+esc(e.inv):''):e.st==='no'?'✕ '+rt('no aprobado','declined'):'⏳ '+rt('por aprobar','to approve')}</span>${e.st==='new'?`<span style="display:flex;gap:8px;margin-top:6px"><button class="btn" style="min-height:38px;padding:0 14px" data-act="tlSet" data-id="${jid}" data-e="${e.id}" data-v="ok">✓ ${rt('Aprobar','Approve')}</button><button class="btn" style="min-height:38px;padding:0 14px" data-act="tlSet" data-id="${jid}" data-e="${e.id}" data-v="no">✕ No</button></span>`:''}${e.st==='ok'&&!e.inv&&inv?`<button class="linkbtn" style="padding:4px 0 0" data-act="tlToInv" data-id="${jid}" data-e="${e.id}">+ ${rt('Agregar a la factura #','Add to invoice #')+esc(inv.number)}</button>`:''}`:''}</span>${e.kind==='change'&&e.amt>0?`<span class="num" style="${e.st==='no'?'text-decoration:line-through;opacity:.6':''}">${money(e.amt)}</span>`:''}</div>`}).join('');
   const from=j.from&&S.workers[j.from.by]?`<p class="small" style="margin:0 0 8px">🆕 ${rt('Cliente agregado por ','Client added by ')+esc(S.workers[j.from.by].name)}</p>`:'';
   return head+from+whoLine+(rows?`<div class="group" style="padding-top:4px">${rows}</div>`:'')}
@@ -2146,6 +2147,86 @@ async function sharePayLink(d){await ensurePayShort(d);const l=payLink(d);if(!l)
 /* ---------- BSV seal: the invoice fingerprint (SHA-256) is written on the BSV chain by the "seal" function, paid by the fund. No customer data goes on chain. ---------- */
 function invoiceCanon(d){const c=calc(d);const cl=S.clients[d.clientId]||{};return JSON.stringify(['obrero-inv-1',(S.profile.company||'').trim(),String(d.number),d.date||'',(cl.name||'').trim(),(d.items||[]).map(i=>[String(i.desc||''),+i.qty||0,String(i.unit||''),r2(+i.rate||0)]),r2(c.total).toFixed(2),ccy(),payRef(d)])}
 async function sha256hex(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+/* ---------- daily fingerprint on Bitcoin SV ----------
+   Once a day the app takes a fingerprint (SHA-256) of every invoice, estimate, worker payment, expense, sale and team note
+   that is new or changed, joins them in a Merkle tree, and seals ONE root on BSV (one tiny transaction for the whole day).
+   Only the root goes on chain: no names, no amounts. Each record keeps its place in the tree, so later anyone with the
+   proof file can check on the chain that this record existed like this, on that day, and was never changed.
+   Offline or the network is down? Nothing is lost: changes wait and go in the next seal. */
+const CH_DROP=new Set(['seal','sealHist','viewedAt','views','updatedAt','photoSeal','lastPull','pulledAt','openedAt','liveAt','payShort','shortUrl','logN','proofs']);
+function canonJ(v){if(Array.isArray(v))return '['+v.map(canonJ).join(',')+']';
+  if(v&&typeof v==='object')return '{'+Object.keys(v).filter(k=>!CH_DROP.has(k)&&k[0]!=='_'&&v[k]!==undefined&&typeof v[k]!=='function').sort().map(k=>JSON.stringify(k)+':'+canonJ(v[k])).join(',')+'}';
+  return JSON.stringify(v===undefined?null:v)}
+function chainRecs(){const out=[];
+  Object.values(S.docs).forEach(d=>d&&d.id&&out.push({k:'d:'+d.id,o:d}));
+  Object.values(S.wpays||{}).forEach(w=>w&&w.id&&out.push({k:'w:'+w.id,o:w}));
+  Object.values(S.expenses||{}).forEach(x=>x&&x.id&&out.push({k:'x:'+x.id,o:x}));
+  Object.values(S.sales||{}).forEach(s=>s&&s.id&&out.push({k:'s:'+s.id,o:s}));
+  Object.values(S.jobs||{}).forEach(j=>(j.log||[]).forEach(e=>{if(!e||!e.id)return;const {st,undone,inv,...rest}=e;out.push({k:'l:'+j.id+':'+e.id,o:{job:j.id,...rest}})}));
+  return out}
+function chainLabel(k){const [t,id,eid]=k.split(':');
+  if(t==='d'){const d=S.docs[id];return d?(d.kind==='estimate'?rt('Presupuesto','Estimate'):rt('Factura','Invoice'))+' #'+d.number:k}
+  if(t==='w'){const w=S.wpays[id];return w?'WP-'+w.num:k}
+  if(t==='x'){const x=S.expenses[id];return x?rt('Gasto','Expense')+' · '+(x.vendor||'')+' '+money(x.amount):k}
+  if(t==='s'){return rt('Venta','Sale')}
+  if(t==='l'){const j=S.jobs[id];return rt('Bitácora','Log')+(j?' · '+j.name:'')}
+  return k}
+const chLeaf=(k,n,c)=>sha256hex(JSON.stringify(['obrero-rec-1',k,n,c]));
+const h2b=h=>new Uint8Array(h.match(/../g).map(x=>parseInt(x,16)));
+async function chPair(a,b){const u=new Uint8Array(64);u.set(h2b(a),0);u.set(h2b(b),32);const d=await crypto.subtle.digest('SHA-256',u);return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+async function chRoot(leaves){let lv=leaves.slice();while(lv.length>1){const nx=[];for(let i=0;i<lv.length;i+=2)nx.push(await chPair(lv[i],lv[i+1]||lv[i]));lv=nx}return lv[0]}
+async function chPath(leaves,i){const path=[];let lv=leaves.slice();while(lv.length>1){const sib=(i^1)<lv.length?lv[i^1]:lv[i];path.push([i%2?'L':'R',sib]);const nx=[];for(let j=0;j<lv.length;j+=2)nx.push(await chPair(lv[j],lv[j+1]||lv[j]));lv=nx;i=i>>1}return path}
+let CH_STATE={},chScanT=0,chBusy=false,chPend=0;
+function chainOn(){return menuCloudOK()&&S.profile.chainOff!==true}
+/* which records are sealed as they are now, and which wait for the next seal */
+async function chainScan(){const st={};let pend=0;S.chainR=S.chainR||{};
+  for(const r of chainRecs()){const p=S.chainR[r.k];if(!p){st[r.k]='pend';pend++;continue}
+    const h=await chLeaf(r.k,p.n,canonJ(r.o));if(h===p.h&&S.chainB&&S.chainB[p.b])st[r.k]='ok';else{st[r.k]='pend';pend++}}
+  CH_STATE=st;chPend=pend;return pend}
+function chainSoon(){clearTimeout(chScanT);chScanT=setTimeout(()=>chainScan().catch(()=>{}),4000)}
+/* the daily seal: runs on open, when the phone comes back online, and every half hour while open */
+async function chainTick(force){if(chBusy||!chainOn()||!navigator.onLine)return false;
+  const last=+S.profile.chainLast||0,fail=+S.profile.chainFail||0;
+  if(!force&&(Date.now()-last<20*3600e3||Date.now()-fail<3600e3))return false;
+  chBusy=true;
+  try{S.chainR=S.chainR||{};S.chainB=S.chainB||{};const items=[];
+    for(const r of chainRecs()){const p=S.chainR[r.k],n=p&&p.n||newTok().slice(0,32),c=canonJ(r.o),h=await chLeaf(r.k,n,c);if(!p||p.h!==h||!S.chainB[p.b])items.push({k:r.k,n,h})}
+    if(!items.length){S.profile.chainLast=Date.now();persist();return true}
+    const leaves=items.map(x=>x.h),root=await chRoot(leaves);
+    const res=await fetch(MCFG.supabaseUrl+'/functions/v1/seal',{method:'POST',headers:{'Content-Type':'application/json',apikey:MCFG.supabaseAnonKey},body:JSON.stringify({hash:root,kind:'day'})});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok||!/^[0-9a-f]{64}$/.test(j.txid||'')){const e=new Error(j.error||('http '+res.status));e.info=j;throw e}
+    const bid=uid(),now=Date.now();
+    S.chainB[bid]={id:bid,root,txid:j.txid,net:j.net==='main'?'main':'test',at:now,leaves,updatedAt:now};
+    items.forEach((x,i)=>{S.chainR[x.k]={n:x.n,h:x.h,b:bid,i,at:now,updatedAt:now}});
+    S.profile.chainLast=now;S.profile.chainFail=0;commit();await chainScan();
+    if(force)toast(items.length===1?rt('1 registro sellado en Bitcoin SV','1 record sealed on Bitcoin SV'):rt(items.length+' registros sellados en Bitcoin SV',items.length+' records sealed on Bitcoin SV'));
+    return true}
+  catch(e){S.profile.chainFail=Date.now();persist();if(force)sealErrPop(e);return false}
+  finally{chBusy=false}}
+window.addEventListener('online',()=>setTimeout(()=>chainTick(),3000));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>chainTick(),5000)});
+setTimeout(()=>{chainScan().then(()=>chainTick()).catch(()=>{})},6000);setInterval(()=>{if(!document.hidden)chainTick()},30*60e3);
+function chainTxLink(b){return (b.net==='main'?'https://whatsonchain.com/tx/':'https://test.whatsonchain.com/tx/')+b.txid}
+function chainBadge(k){if(!menuCloudOK())return '';const s=CH_STATE[k],p=S.chainR&&S.chainR[k],b=p&&S.chainB&&S.chainB[p.b];
+  if(s==='ok'&&b)return `<button class="linkbtn chb" data-act="proofGet" data-k="${esc(k)}">🔗 ${rt('Sellado en Bitcoin','Sealed on Bitcoin')} · ${new Date(b.at).toLocaleDateString(lang==='es'?'es-MX':'en-US',{month:'short',day:'numeric',year:'numeric'})} · ${rt('Prueba','Proof')}</button>`;
+  if(s==='pend'&&chainOn())return `<span class="small chb">⏳ ${rt('Entra en el próximo sello diario','Goes in the next daily seal')}</span>`;
+  return ''}
+async function proofBuild(k){const p=S.chainR&&S.chainR[k],b=p&&S.chainB&&S.chainB[p.b];if(!p||!b)return null;
+  const r=chainRecs().find(x=>x.k===k);if(!r)return null;const c=canonJ(r.o);if(await chLeaf(k,p.n,c)!==p.h)return null;
+  return {v:'obrero-proof-1',what:chainLabel(k),from:(S.profile.company||'').slice(0,80),k,n:p.n,c,path:await chPath(b.leaves,p.i),root:b.root,txid:b.txid,net:b.net,at:new Date(b.at).toISOString(),
+    how:'leaf = SHA-256(JSON ["obrero-rec-1",k,n,c]); each path step: L = SHA-256(step||node), R = SHA-256(node||step) over the 32 raw bytes; the root is in an OP_RETURN "obrero" output of txid on Bitcoin SV.'}}
+function chainPop(){const n=Object.keys(S.chainR||{}).length,bs=Object.values(S.chainB||{}).sort((a,b)=>b.at-a.at),lb=bs[0];
+  popCard(`<div style="padding:14px 18px"><b style="font-size:17px">🔗 ${rt('Sello diario en Bitcoin','Daily Bitcoin seal')}</b>
+  <p class="small" style="margin:8px 0">${rt('Una vez al día, la huella de tus facturas, pagos, gastos y bitácora se graba en Bitcoin SV en una sola transacción. Solo va la huella: nada de nombres ni montos. Así puedes probar que un registro existía así en esa fecha, aunque esta app desaparezca.','Once a day, the fingerprint of your invoices, payments, expenses and job log is written on Bitcoin SV in one transaction. Only the fingerprint goes: no names or amounts. You can prove a record existed like this on that date, even if this app disappears.')}</p>
+  <div class="kv"><span>${rt('Registros sellados','Records sealed')}</span><span>${n}</span></div>
+  <div class="kv"><span>${rt('Esperando','Waiting')}</span><span>${chPend}</span></div>
+  ${lb?`<div class="kv"><span>${rt('Último sello','Last seal')}</span><span><a href="${esc(chainTxLink(lb))}" target="_blank" rel="noopener">${new Date(lb.at).toLocaleString(lang==='es'?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'})}${lb.net==='test'?' · testnet':''} ↗</a></span></div>`:''}
+  ${!navigator.onLine?`<p class="small">📴 ${rt('Sin internet. Se sella solo cuando regrese la señal.','Offline. It seals by itself when you are back online.')}</p>`:''}
+  </div>${chainOn()&&chPend?`<button class="mi" data-act="chainNow">${rt('Sellar ahora','Seal now')}</button>`:''}
+  <button class="mi" data-act="chainToggle">${chainOn()?rt('Apagar sello diario','Turn off daily seal'):rt('Prender sello diario','Turn on daily seal')}</button>
+  <a class="mi" href="sello.html#proof" target="_blank" rel="noopener">${rt('Verificar un archivo de prueba','Verify a proof file')}</a>
+  <button class="mi" data-act="closeMore">${rt('Cerrar','Close')}</button>`)}
 function sealOk(d){return !!(d&&d.seal&&d.seal.txid&&d.seal.c===invoiceCanon(d))}
 /* Lookup tag: SHA-256 of memo + invoice # + total. Whoever holds the invoice can rebuild it from the paper and check it on the chain. */
 const normRef=x=>String(x||'').toUpperCase().replace(/[^0-9A-Z-]/g,'');
@@ -2262,10 +2343,11 @@ function expenseEditor(e){E=JSON.parse(JSON.stringify(e||{id:uid(),date:todayISO
   <div class="grid2"><div class="field"><label for="x-amt">${t('amount')}</label><input class="in num" id="x-amt" type="number" step="0.01" inputmode="decimal" value="${esc(E.amount)}"></div>
   <div class="field"><label for="x-date">${t('date')}</label><input class="in" id="x-date" type="date" value="${esc(E.date)}"></div></div>
   <div class="field"><label for="x-cat">${t('category')}</label><select class="in" id="x-cat">${EXP_CATS.map(c=>`<option value="${c[0]}" ${c[0]===E.category?'selected':''}>${lang==='es'?c[2]:c[1]}</option>`).join('')}</select></div>
-  <div class="field"><label for="x-vendor">${t('vendor')}</label><input class="in" id="x-vendor" value="${esc(E.vendor)}" placeholder="ABC Supply, Menards, HB Construction…"></div>
+  <div class="field"><label for="x-vendor">${t('vendor')}</label><input class="in" id="x-vendor" value="${esc(E.vendor)}" placeholder="ABC Supply, Menards, Home Depot…"></div>
   <div class="field"><label for="x-job">${t('job')}</label><select class="in" id="x-job"><option value="">${t('noJob')}</option>${jobs.map(j=>`<option value="${j.id}" ${j.id===E.jobId?'selected':''}>${esc(j.name)} — ${esc(clientName(j.clientId))}</option>`).join('')}</select></div>
   <div class="field"><label for="x-note">${t('note')}</label><textarea class="in" id="x-note">${esc(E.note)}</textarea></div>
   <button class="btn primary" data-act="saveExpense">${t('save')}</button>
+  ${E._new?'':`<div style="text-align:center;margin-top:6px">${chainBadge('x:'+E.id)}</div>`}
   ${E._new?'':`<div id="delZone" style="margin-top:10px"><button class="btn bad" data-act="askDelExpense">${t('del')}</button></div>`}</div>`;
 }}}
 const HELP={es:[['¿Cómo hago una factura?','Toca + en Inicio o en Facturas. Elige el cliente, el trabajo, agrega conceptos y toca Guardar. Luego Compartir PDF.'],['¿Cómo registro un pago?','Abre la factura y toca Registrar pago. Puedes poner pagos parciales; el saldo se actualiza solo.'],['¿Dónde se guardan mis datos?','En este teléfono. Crea una cuenta (email o frase de 12 palabras) en Más → Cuenta y respaldo, o descarga un respaldo seguido.'],['¿Qué pasa si pierdo el teléfono?','Si tienes cuenta, instala la app en el nuevo teléfono y entra. Si no, restaura tu archivo de respaldo.'],['¿Cómo la instalo como app?','Abre el link en Chrome o Brave y toca Instalar app (en iPhone: Compartir → Agregar a inicio).'],['¿Cómo me pagan con crypto?','Agrega tus direcciones en Mi cartera. Cada factura muestra un código QR para pagarte directo.']],
@@ -2902,6 +2984,13 @@ For each line repeat all 4: item, qty, unit, price, in that order. type=sub for 
   alertsClear:()=>{S.meta.alerts=[];persist();paintBell();closeMore()},
   alertOpen:e=>{const x=alertsList()[+e.dataset.i];if(!x)return;if(x.docId&&S.docs[x.docId]){A.openDoc({dataset:{id:x.docId}})}else if(x.key.startsWith('order:')){A.storeOpen();if(A.ordersOpen)A.ordersOpen()}},
   closeMore:()=>closeMore(),
+  chainOpen:()=>{chainScan().catch(()=>{}).then(chainPop)},
+  chainNow:async()=>{closeMore();toast(rt('Sellando…','Sealing…'));await chainTick(true);render()},
+  chainToggle:()=>{S.profile.chainOff=chainOn();closeMore();commit();if(chainOn())chainTick(true);toast(chainOn()?rt('Sello diario prendido','Daily seal on'):rt('Sello diario apagado','Daily seal off'))},
+  proofGet:async e=>{const k=e.dataset.k;closeMore();const pr=await proofBuild(k);if(!pr){toast(rt('Este registro cambió. Se sella en el próximo sello diario.','This record changed. It goes in the next daily seal.'));return}
+    const name='proof-'+chainLabel(k).replace(/[^A-Za-z0-9#-]+/g,'-').replace(/#/g,'').slice(0,40)+'.json',blob=new Blob([JSON.stringify(pr,null,1)],{type:'application/json'});
+    try{const f=new File([blob],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:pr.what,text:rt('Prueba sellada en Bitcoin SV. Verifícala en: ','Proof sealed on Bitcoin SV. Verify it at: ')+new URL('sello.html',location.href).href.split(/[?#]/)[0]+'#proof'});return}}catch(err){if(err&&err.name==='AbortError')return}
+    downloadBlob(name,blob);toast(rt('Prueba descargada. Contiene los datos de este registro: compártela solo con quien deba verla.','Proof downloaded. It holds this record\'s details: share it only with who should see it.'))},
   docDelAsk:e=>{if(e.dataset.sure){closeMore();A.delDoc(e);return}e.dataset.sure='1';e.textContent=t('confirmDel')+' '+t('yesDel');},
   sealStep:e=>{const d=S.docs[e.dataset.id];if(d&&sealOk(d)){window.open(sealLink(d,true),'_blank','noopener');ensureSealDoc(d);return}A.sealNow(e)},
   sealNow:async e=>{const d=S.docs[e.dataset.id];sealOff=false;await sealDoc(d,false);redrawSheet()},
@@ -3028,7 +3117,7 @@ L.es.fabWorker='Pagar a trabajador';L.en.fabWorker='Pay a worker';
 FAB_OPTS.push(['fabWorker','newWpay']);
 FAB_ICO.newWpay='<circle cx="9" cy="7" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6 1.6 0 3 .4 4.1 1.2"/><path d="M15 15h6M18 12v6"/>';
 FAB_SHORT.newWpay=['Trabajador','Worker'];
-const WPM={zelle:'Zelle',cashapp:'Cash App',venmo:'Venmo',paypal:'PayPal',interac:'Interac',spei:'SPEI (CLABE)',pix:'PIX',upi:'UPI',gcash:'GCash',iban:'IBAN',wise:'Wise',ln:'Lightning',btc:'Bitcoin',cash:['Efectivo','Cash'],check:['Cheque','Check'],other:['Otro','Other']};
+const WPM={zelle:'Zelle',cashapp:'Cash App',venmo:'Venmo',paypal:'PayPal',interac:'Interac',spei:'SPEI (CLABE)',pix:'PIX',upi:'UPI',gcash:'GCash',iban:'IBAN',wise:'Wise',ln:'Lightning',btc:'Bitcoin',bsv:'BSV paymail',cash:['Efectivo','Cash'],check:['Cheque','Check'],other:['Otro','Other']};
 const wpmName=k=>{const v=WPM[k];return Array.isArray(v)?rt(v[0],v[1]):(v||rt('Otro','Other'))};
 function wpCalc(w){const base=r2((w.items||[]).reduce((s,i)=>s+(+i.qty||0)*(+i.rate||0),0)),exOk=r2((w.extras||[]).filter(x=>x.st==='ok').reduce((s,x)=>s+(+x.amt||0),0));return{base,exOk,total:r2(base+exOk),pendingEx:(w.extras||[]).filter(x=>x.st==='new').length}}
 /* 💵 partial payments (abonos): one work note can be paid in several payments; each one goes to Expenses on its own */
@@ -3134,6 +3223,7 @@ function wpDetail(id){return{live:true,render(){
    <p class="small" style="margin:6px 0 0">${rt('Cada abono queda en Gastos como mano de obra.','Each payment is saved in Expenses as labor.')}</p></div>`:''}
   ${rc?`<div class="group"><div class="gl">${rt('Recibo firmado','Signed receipt')}</div><div style="display:flex;gap:12px;align-items:center"><img src="${safeImg(rc.img)}" alt="" style="height:44px;max-width:45%;background:#fff;border-radius:8px;padding:2px"><div class="small">✓ ${esc(rc.name)} · ${money(rc.amt)}<br>${esc(new Date(rc.at).toLocaleString(lang==='es'?'es-MX':'en-US',{dateStyle:'medium',timeStyle:'short'}))}</div></div>${rc.seal&&rc.seal.txid?`<a class="btn" style="margin-top:8px" href="${esc(sigSealLink(rc.seal))}" target="_blank" rel="noopener">✓ ${rt('Sellado en Bitcoin SV · Verificar','Sealed on Bitcoin SV · Verify')}</a>`:''}</div>`:''}
   ${w.note?`<div class="group"><div class="gl">${t('note')}</div><p style="margin:0;white-space:pre-wrap">${esc(w.note)}</p></div>`:''}
+  <div style="text-align:center">${chainBadge('w:'+id)}</div>
   </div>`}}}
 
 /* the document the worker sees (encrypted; waits in the cloud under the token) */

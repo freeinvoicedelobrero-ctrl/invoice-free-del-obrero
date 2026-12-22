@@ -88,19 +88,20 @@ a.btn{display:flex;align-items:center;justify-content:center;width:100%;min-heig
   /* where to get paid, by country. Only public payment handles: never passwords, PINs or tax numbers. */
   var MT={zelle:['Zelle',R('Correo o teléfono de Zelle','Zelle email or phone')],cashapp:['Cash App','$cashtag'],venmo:['Venmo','@username'],paypal:['PayPal',R('paypal.me/tunombre o correo','paypal.me/yourname or email')],
     interac:['Interac e-Transfer',R('Correo o teléfono','Email or phone')],spei:['SPEI (CLABE)',R('CLABE de 18 dígitos','18-digit CLABE')],pix:['PIX',R('Llave PIX','PIX key')],upi:['UPI','name@bank'],gcash:['GCash','09xx xxx xxxx'],
-    iban:['IBAN / SEPA','IBAN'],wise:['Wise',R('Correo de Wise','Wise email')],ln:['Bitcoin Lightning','name@wallet.com'],btc:['Bitcoin','bc1…'],
+    iban:['IBAN / SEPA','IBAN'],wise:['Wise',R('Correo de Wise','Wise email')],ln:['Bitcoin Lightning','name@wallet.com'],bsv:['Bitcoin SV (paymail)',R('Tu paymail, ej. tunombre@handcash.io','Your paymail, e.g. yourname@handcash.io')],btc:['Bitcoin','bc1…'],
     cash:[R('Efectivo','Cash'),''],check:[R('Cheque','Check'),R('Nombre en el cheque (opcional)','Name on the check (optional)')],other:[R('Otro','Other'),R('Banco o app, y los datos','Bank or app, and the details')]};
-  var LAT=['wise','paypal','cash','ln','btc','other'];
-  var CT=[['US','🇺🇸 United States',['zelle','cashapp','venmo','paypal','check','cash','ln','other']],['MX','🇲🇽 México',['spei','paypal','wise','cash','ln','btc','other']],['CA','🇨🇦 Canada',['interac','paypal','wise','cash','ln','other']],
-    ['GT','🇬🇹 Guatemala',LAT],['HN','🇭🇳 Honduras',LAT],['SV','🇸🇻 El Salvador',['ln','btc','wise','paypal','cash','other']],['NI','🇳🇮 Nicaragua',LAT],['CO','🇨🇴 Colombia',LAT],['PE','🇵🇪 Perú',LAT],['EC','🇪🇨 Ecuador',LAT],['DO','🇩🇴 Rep. Dominicana',LAT],
-    ['BR','🇧🇷 Brasil',['pix','wise','paypal','cash','ln','other']],['ES','🇪🇸 España',['iban','wise','paypal','cash','ln','other']],['EU','🇪🇺 Europe',['iban','wise','paypal','cash','ln','other']],['GB','🇬🇧 United Kingdom',['wise','paypal','cash','ln','other']],
-    ['IN','🇮🇳 India',['upi','wise','paypal','cash','ln','other']],['PH','🇵🇭 Philippines',['gcash','wise','paypal','cash','ln','other']],['XX',R('🌎 Otro país','🌎 Other country'),['wise','paypal','iban','ln','btc','cash','other']]];
+  var LAT=['wise','paypal','cash','ln','btc','bsv','other'];
+  var CT=[['US','🇺🇸 United States',['zelle','cashapp','venmo','paypal','check','cash','ln','bsv','other']],['MX','🇲🇽 México',['spei','paypal','wise','cash','ln','btc','bsv','other']],['CA','🇨🇦 Canada',['interac','paypal','wise','cash','ln','bsv','other']],
+    ['GT','🇬🇹 Guatemala',LAT],['HN','🇭🇳 Honduras',LAT],['SV','🇸🇻 El Salvador',['ln','btc','bsv','wise','paypal','cash','other']],['NI','🇳🇮 Nicaragua',LAT],['CO','🇨🇴 Colombia',LAT],['PE','🇵🇪 Perú',LAT],['EC','🇪🇨 Ecuador',LAT],['DO','🇩🇴 Rep. Dominicana',LAT],
+    ['BR','🇧🇷 Brasil',['pix','wise','paypal','cash','ln','bsv','other']],['ES','🇪🇸 España',['iban','wise','paypal','cash','ln','bsv','other']],['EU','🇪🇺 Europe',['iban','wise','paypal','cash','ln','bsv','other']],['GB','🇬🇧 United Kingdom',['wise','paypal','cash','ln','bsv','other']],
+    ['IN','🇮🇳 India',['upi','wise','paypal','cash','ln','bsv','other']],['PH','🇵🇭 Philippines',['gcash','wise','paypal','cash','ln','bsv','other']],['XX',R('🌎 Otro país','🌎 Other country'),['wise','paypal','iban','ln','btc','bsv','cash','other']]];
   function ctry(c){for(var i=0;i<CT.length;i++)if(CT[i][0]===c)return CT[i];return CT[CT.length-1]}
   function checkVal(mt,v){v=String(v||'').trim();if(mt==='cash')return '';if(mt==='check')return v.slice(0,80);
     if(!v)return null;
     if(mt==='spei'){v=v.replace(/\D/g,'');return v.length===18?v:null}
     if(mt==='iban'){v=v.replace(/\s/g,'').toUpperCase();return /^[A-Z]{2}\d{2}[A-Z0-9]{10,30}$/.test(v)?v:null}
     if(mt==='btc')return /^(bc1[a-z0-9]{20,80}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(v)?v:null;
+    if(mt==='bsv')return /^[a-z0-9._+-]{1,64}@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)||/^\$[A-Za-z0-9_.-]{2,40}$/.test(v)||/^[13][a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(v)?v:null;
     if(mt==='ln')return /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(v)||/^lnurl[a-z0-9]+$/i.test(v)?v:null;
     if(mt==='cashapp'){v=v.replace(/^\$?/,'$');return /^\$[A-Za-z][A-Za-z0-9_]{0,20}$/.test(v)?v:null}
     if(mt==='venmo'){v=v.replace(/^@?/,'@');return /^@[A-Za-z0-9_-]{4,30}$/.test(v)?v:null}
